@@ -127,7 +127,7 @@ enum AnalyticsConsent: String, Sendable {
     case unknown, granted, denied
 }
 
-/// Analytics dietro protocollo: Mixpanel quando configurato, altrimenti no-op.
+/// Analytics dietro protocollo: Mixpanel e/o Google Analytics quando configurati, altrimenti no-op.
 @MainActor
 protocol AnalyticsService: AnyObject {
     var consent: AnalyticsConsent { get }

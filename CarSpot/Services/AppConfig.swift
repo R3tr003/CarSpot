@@ -30,6 +30,12 @@ enum AppConfig {
         !Secrets.mixpanelToken.isEmpty && !Secrets.mixpanelToken.hasPrefix("YOUR-")
     }
 
+    /// Google Analytics (Firebase) attivo solo con la config vera; Firebase si avvia solo
+    /// col consenso (vedi `GoogleAnalyticsService`).
+    static var isFirebaseConfigured: Bool {
+        Secrets.firebaseAppID.hasPrefix("1:") && !Secrets.firebaseAPIKey.hasPrefix("YOUR-")
+    }
+
     /// Sentry attivo solo con un DSN vero; come Mixpanel parte solo col consenso.
     static var isSentryConfigured: Bool {
         Secrets.sentryDSN.hasPrefix("https://") && Secrets.sentryDSN.contains("@")

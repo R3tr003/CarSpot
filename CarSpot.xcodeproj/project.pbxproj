@@ -11,6 +11,8 @@
 		CA000031 /* Supabase in Frameworks */ = {isa = PBXBuildFile; productRef = CA000041 /* Supabase */; };
 		CA000032 /* Mixpanel in Frameworks */ = {isa = PBXBuildFile; productRef = CA000042 /* Mixpanel */; };
 		CA000033 /* Sentry in Frameworks */ = {isa = PBXBuildFile; productRef = CA000043 /* Sentry */; };
+		CA000034 /* FirebaseCore in Frameworks */ = {isa = PBXBuildFile; productRef = CA000044 /* FirebaseCore */; };
+		CA000035 /* FirebaseAnalyticsCore in Frameworks */ = {isa = PBXBuildFile; productRef = CA000045 /* FirebaseAnalyticsCore */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -42,6 +44,8 @@
 				CA000031 /* Supabase in Frameworks */,
 				CA000032 /* Mixpanel in Frameworks */,
 				CA000033 /* Sentry in Frameworks */,
+				CA000034 /* FirebaseCore in Frameworks */,
+				CA000035 /* FirebaseAnalyticsCore in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -97,6 +101,8 @@
 				CA000041 /* Supabase */,
 				CA000042 /* Mixpanel */,
 				CA000043 /* Sentry */,
+				CA000044 /* FirebaseCore */,
+				CA000045 /* FirebaseAnalyticsCore */,
 			);
 			productName = CarSpot;
 			productReference = CA000005 /* CarSpot.app */;
@@ -160,6 +166,7 @@
 				CA000021 /* XCRemoteSwiftPackageReference "supabase-swift" */,
 				CA000022 /* XCRemoteSwiftPackageReference "mixpanel-swift" */,
 				CA000023 /* XCRemoteSwiftPackageReference "sentry-cocoa" */,
+				CA000024 /* XCRemoteSwiftPackageReference "firebase-ios-sdk" */,
 			);
 			productRefGroup = CA000004 /* Products */;
 			projectDirPath = "";
@@ -510,6 +517,14 @@
 				minimumVersion = 9.30.2;
 			};
 		};
+		CA000024 /* XCRemoteSwiftPackageReference "firebase-ios-sdk" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/firebase/firebase-ios-sdk";
+			requirement = {
+				kind = upToNextMinorVersion;
+				minimumVersion = 13.1.1;
+			};
+		};
 /* End XCRemoteSwiftPackageReference section */
 
 /* Begin XCSwiftPackageProductDependency section */
@@ -532,6 +547,16 @@
 			isa = XCSwiftPackageProductDependency;
 			package = CA000023 /* XCRemoteSwiftPackageReference "sentry-cocoa" */;
 			productName = Sentry;
+		};
+		CA000044 /* FirebaseCore */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = CA000024 /* XCRemoteSwiftPackageReference "firebase-ios-sdk" */;
+			productName = FirebaseCore;
+		};
+		CA000045 /* FirebaseAnalyticsCore */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = CA000024 /* XCRemoteSwiftPackageReference "firebase-ios-sdk" */;
+			productName = FirebaseAnalyticsCore;
 		};
 /* End XCSwiftPackageProductDependency section */
 	};

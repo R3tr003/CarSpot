@@ -86,7 +86,7 @@ WIDGETS = [
     widget("Bassa confidenza per fonte", "bar", [counter("recognition.low_confidence")], 0, 9,
            columns=["source"], limit=2),
     widget("Colori riconosciuti", "bar", [counter("recognition.color")], 3, 9,
-           columns=["color"], limit=14),
+           columns=["color"], limit=10),  # Sentry: massimo 10 barre
     widget("Catture abbandonate per fase", "bar", [counter("capture.abandoned")], 0, 11,
            columns=["phase"], limit=3),
     widget("Tempi di cattura e verifica p95", "line", ["p95(span.duration)"], 3, 11,

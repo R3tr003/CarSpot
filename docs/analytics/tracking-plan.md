@@ -1,12 +1,14 @@
-# Tracking plan analytics (Mixpanel EU)
+# Tracking plan analytics (Mixpanel EU + Google Analytics 4)
 
 Analytics di **prodotto** (funnel, attivazione, retention, engagement). Le metriche
 tecniche (latenze, crash, errori, permessi di sistema) stanno in Sentry: qui non si duplicano.
 
 Codice: `CarSpot/Services/Analytics/` — `Analytics.swift` (enum `AnalyticsEvent` e tipi dei
 valori), `MixpanelAnalytics.swift` (nomi e proprietà in snake_case, super/profile properties),
-`AnalyticsProfileSync.swift` (snapshot del giocatore). Per aggiungere un evento: nuovo case in
-`AnalyticsEvent`, nome e proprietà in `MixpanelAnalytics.swift`, una riga qui. **I nomi
+`AnalyticsProfileSync.swift` (snapshot del giocatore), `GoogleAnalyticsService.swift` (stessi
+eventi su GA4, vedi [ga4.md](ga4.md)). Per aggiungere un evento: nuovo case in
+`AnalyticsEvent`, nome e proprietà in `MixpanelAnalytics.swift`, una riga qui, le proprietà
+nuove negli elenchi di `tools/ga4/setup_ga4.py`. **I nomi
 esistenti non si rinominano mai** (i dati storici devono restare confrontabili).
 
 ## Regole privacy (inderogabili)
