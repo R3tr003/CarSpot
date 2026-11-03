@@ -10,6 +10,7 @@ una dashboard con questo titolo la sostituisce.
 """
 import json
 import os
+import ssl
 import sys
 import urllib.parse
 import urllib.request
@@ -104,12 +105,22 @@ WIDGETS = [
 ]
 
 
+# Il Python di python.org non usa i certificati di sistema: si passano quelli di macOS (o certifi).
+def tls_context() -> ssl.SSLContext:
+    try:
+        import certifi
+        return ssl.create_default_context(cafile=certifi.where())
+    except ImportError:
+        cafile = "/etc/ssl/cert.pem"
+        return ssl.create_default_context(cafile=cafile if os.path.exists(cafile) else None)
+
+
 def request(method, url, token, body=None):
     data = json.dumps(body).encode() if body is not None else None
     req = urllib.request.Request(url, data=data, method=method, headers={
         "Authorization": f"Bearer {token}", "Content-Type": "application/json"})
     try:
-        with urllib.request.urlopen(req, timeout=30) as resp:
+        with urllib.request.urlopen(req, timeout=30, context=tls_context()) as resp:
             return json.loads(resp.read() or b"null")
     except urllib.error.HTTPError as e:
         sys.exit(f"Sentry {method} {e.code}: {e.read().decode()[:600]}")
