@@ -59,6 +59,7 @@ struct CatalogIndex: Sendable {
     private let variantsByID: [String: CatalogVariant]
     private let modelsByMake: [String: [CatalogModel]]
     private let variantsByModel: [String: [CatalogVariant]]
+    private let detailsByModel: [String: CatalogModelDetails]
     private let searchWords: [String: [String]]
     private let rarityByVariant: [String: Rarity]
     private let homonymIDs: Set<String>
@@ -70,6 +71,8 @@ struct CatalogIndex: Sendable {
     }
 
     init(_ snapshot: CatalogSnapshot) {
+        detailsByModel = Dictionary((snapshot.details ?? []).map { ($0.modelId, $0) },
+                                    uniquingKeysWith: { old, new in new.updatedAt > old.updatedAt ? new : old })
         let makesByID = Dictionary(snapshot.makes.map { ($0.id, $0) }, uniquingKeysWith: { _, new in new })
         let sortedMakes = makesByID.values
             .map { (key: CatalogText.normalize($0.name), make: $0) }
@@ -162,6 +165,8 @@ struct CatalogIndex: Sendable {
 
     func make(id: String) -> CatalogMake? { makesByID[id] }
     func model(id: String) -> CatalogModel? { modelsByID[id] }
+    /// Scheda del modello (dati, generazioni, testi); nil finché non è stata compilata.
+    func details(ofModel modelId: String) -> CatalogModelDetails? { detailsByModel[modelId] }
     func variant(id: String) -> CatalogVariant? { variantsByID[id] }
 
     func models(ofMake makeId: String) -> [CatalogModel] { modelsByMake[makeId] ?? [] }

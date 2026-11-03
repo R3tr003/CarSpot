@@ -88,6 +88,8 @@ struct CatalogSnapshot: Codable, Sendable, Hashable {
     let makes: [CatalogMake]
     let models: [CatalogModel]
     let variants: [CatalogVariant]
+    /// Schede dei modelli (0016): facoltative, assenti negli snapshot vecchi.
+    var details: [CatalogModelDetails]? = nil
 
     /// Nome della risorsa nel bundle (generata dalla pipeline in `tools/catalog`).
     static let resourceName = "catalog-snapshot"
