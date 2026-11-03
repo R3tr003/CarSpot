@@ -18,7 +18,7 @@ struct MockRecognitionService: RecognitionService {
         ("Toyota", "Yaris", 2017)
     ]
 
-    func recognize(imageData: Data) async throws -> [VehicleCandidate] {
+    func recognize(imageData: Data) async throws -> RecognitionResult {
         // Simulate provider latency.
         try? await Task.sleep(for: .milliseconds(300))
 
@@ -28,13 +28,13 @@ struct MockRecognitionService: RecognitionService {
         let secondary = Self.catalog[(seed / 3 + 1) % Self.catalog.count]
         let tertiary = Self.catalog[(seed / 7 + 2) % Self.catalog.count]
 
-        return [
+        return RecognitionResult(candidates: [
             VehicleCandidate(make: primary.0, model: primary.1,
                              yearEstimate: primary.2, confidence: 0.94),
             VehicleCandidate(make: secondary.0, model: secondary.1,
                              yearEstimate: secondary.2, confidence: 0.61),
             VehicleCandidate(make: tertiary.0, model: tertiary.1,
                              yearEstimate: tertiary.2, confidence: 0.38)
-        ]
+        ], engine: .mock)
     }
 }

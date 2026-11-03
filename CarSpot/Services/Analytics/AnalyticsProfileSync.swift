@@ -25,6 +25,13 @@ enum AnalyticsProfileSync {
         oldest.fetchLimit = 1
         let firstCapture = (try? context.fetch(oldest))?.first?.capturedAt
 
+        // Marca più catturata: solo il campo `make` (niente foto caricate).
+        var makes = FetchDescriptor<StoredCard>()
+        makes.propertiesToFetch = [\.make]
+        let favoriteMake = Dictionary(grouping: (try? context.fetch(makes)) ?? [], by: \.make)
+            .max { $0.value.count < $1.value.count }?.key
+        let stats = RecognitionStats.snapshot
+
         analytics.updateProfile(AnalyticsProfile(
             level: player.level,
             xp: player.xp,
@@ -33,7 +40,14 @@ enum AnalyticsProfileSync {
             epicCount: epicCount,
             streakDays: player.streak,
             hasRealName: AppServices.auth.personName != nil,
-            firstCaptureAt: firstCapture
+            firstCaptureAt: firstCapture,
+            capturesCount: stats.captures,
+            top1AcceptRate: stats.top1AcceptRate,
+            manualCorrections: stats.manual,
+            reviewsApproved: stats.reviewsApproved,
+            reviewsRejected: stats.reviewsRejected,
+            favoriteMake: favoriteMake,
+            firstCaptureResult: stats.firstResult
         ))
     }
 }

@@ -167,6 +167,16 @@
         }
       }
     },
+    "%@: la carta e i punti arrivano solo se la verifica conferma il modello." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@: you get the card and the points only if the verification confirms the model."
+          }
+        }
+      }
+    },
     "%lld" : {
       "localizations" : {
         "en" : {
@@ -599,6 +609,16 @@
         }
       }
     },
+    "Accedi per inviare la foto in verifica." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sign in to send the photo for verification."
+          }
+        }
+      }
+    },
     "Accedi per salvare la tua collezione e ritrovarla su ogni dispositivo." : {
       "localizations" : {
         "en" : {
@@ -886,6 +906,42 @@
         }
       }
     },
+    "Arancione" : {
+      "comment" : "Colore della carrozzeria di una carta (chiave salvata nella carta).",
+      "extractionState" : "stale",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Orange"
+          }
+        }
+      }
+    },
+    "Argento" : {
+      "comment" : "Colore della carrozzeria di una carta (chiave salvata nella carta).",
+      "extractionState" : "stale",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Silver"
+          }
+        }
+      }
+    },
+    "Argento GT" : {
+      "comment" : "Colore della carrozzeria di una carta (chiave salvata nella carta).",
+      "extractionState" : "stale",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "GT Silver"
+          }
+        }
+      }
+    },
     "Avanti" : {
       "localizations" : {
         "en" : {
@@ -902,6 +958,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Sighting"
+          }
+        }
+      }
+    },
+    "Azzurro" : {
+      "comment" : "Colore della carrozzeria di una carta (chiave salvata nella carta).",
+      "extractionState" : "stale",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Light blue"
           }
         }
       }
@@ -936,6 +1004,18 @@
         }
       }
     },
+    "Beige" : {
+      "comment" : "Colore della carrozzeria di una carta (chiave salvata nella carta).",
+      "extractionState" : "stale",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Beige"
+          }
+        }
+      }
+    },
     "Benvenuto" : {
       "localizations" : {
         "en" : {
@@ -962,6 +1042,66 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Sedan"
+          }
+        }
+      }
+    },
+    "Bianco" : {
+      "comment" : "Colore della carrozzeria di una carta (chiave salvata nella carta).",
+      "extractionState" : "stale",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "White"
+          }
+        }
+      }
+    },
+    "Bianco Puro" : {
+      "comment" : "Colore della carrozzeria di una carta (chiave salvata nella carta).",
+      "extractionState" : "stale",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pure White"
+          }
+        }
+      }
+    },
+    "Blu" : {
+      "comment" : "Colore della carrozzeria di una carta (chiave salvata nella carta).",
+      "extractionState" : "stale",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Blue"
+          }
+        }
+      }
+    },
+    "Blu Notte" : {
+      "comment" : "Colore della carrozzeria di una carta (chiave salvata nella carta).",
+      "extractionState" : "stale",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Midnight Blue"
+          }
+        }
+      }
+    },
+    "Bordeaux" : {
+      "comment" : "Colore della carrozzeria di una carta (chiave salvata nella carta).",
+      "extractionState" : "stale",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Burgundy"
           }
         }
       }
@@ -1052,6 +1192,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Clear search"
+          }
+        }
+      }
+    },
+    "Caricamento" : {
+      "comment" : "VoiceOver: contenuto in caricamento (skeleton).",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Loading"
           }
         }
       }
@@ -1164,6 +1315,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Old Town"
+          }
+        }
+      }
+    },
+    "Cerca il modello nel catalogo e invia la foto in verifica" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Search the catalog for the model and send the photo for verification"
+          }
+        }
+      }
+    },
+    "Cerca marca e modello dell'auto che hai fotografato." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Search for the make and model of the car you photographed."
           }
         }
       }
@@ -1375,6 +1546,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Share"
+          }
+        }
+      }
+    },
+    "Confermata" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Confirmed"
+          }
+        }
+      }
+    },
+    "Confermata: la carta arriva nella tua collezione tra un attimo." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Confirmed: the card will be in your collection in a moment."
           }
         }
       }
@@ -1795,6 +1986,16 @@
         }
       }
     },
+    "Es. Ferrari SF90" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "E.g. Ferrari SF90"
+          }
+        }
+      }
+    },
     "Esci" : {
       "comment" : "Sign out dell'account.",
       "localizations" : {
@@ -2037,6 +2238,30 @@
         }
       }
     },
+    "Giallo" : {
+      "comment" : "Colore della carrozzeria di una carta (chiave salvata nella carta).",
+      "extractionState" : "stale",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Yellow"
+          }
+        }
+      }
+    },
+    "Giallo Modena" : {
+      "comment" : "Colore della carrozzeria di una carta (chiave salvata nella carta).",
+      "extractionState" : "stale",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Modena Yellow"
+          }
+        }
+      }
+    },
     "giorni" : {
       "comment" : "Unità sotto il numero della serie (plurale); il numero è mostrato sopra.",
       "localizations" : {
@@ -2055,6 +2280,30 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "day"
+          }
+        }
+      }
+    },
+    "Grigio" : {
+      "comment" : "Colore della carrozzeria di una carta (chiave salvata nella carta).",
+      "extractionState" : "stale",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Grey"
+          }
+        }
+      }
+    },
+    "Grigio Moda" : {
+      "comment" : "Colore della carrozzeria di una carta (chiave salvata nella carta).",
+      "extractionState" : "stale",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fashion Grey"
           }
         }
       }
@@ -2195,12 +2444,32 @@
         }
       }
     },
+    "In revisione: la controlla una persona" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "In review: a person is checking it"
+          }
+        }
+      }
+    },
     "In un quartiere nuovo" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "In a new neighborhood"
+          }
+        }
+      }
+    },
+    "In verifica" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Under review"
           }
         }
       }
@@ -2345,12 +2614,42 @@
         }
       }
     },
+    "Invia in verifica" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Send for verification"
+          }
+        }
+      }
+    },
     "Invia un codice di verifica" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Sends a verification code"
+          }
+        }
+      }
+    },
+    "Inviare in verifica?" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Send for verification?"
+          }
+        }
+      }
+    },
+    "Invio in verifica" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sending for verification"
           }
         }
       }
@@ -2381,6 +2680,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Your photo"
+          }
+        }
+      }
+    },
+    "La verifica non ha riconosciuto questo modello nella foto: nessuna carta." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The verification didn't find this model in the photo: no card."
           }
         }
       }
@@ -2536,6 +2845,18 @@
         }
       }
     },
+    "Marrone" : {
+      "comment" : "Colore della carrozzeria di una carta (chiave salvata nella carta).",
+      "extractionState" : "stale",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Brown"
+          }
+        }
+      }
+    },
     "Media" : {
       "localizations" : {
         "en" : {
@@ -2666,12 +2987,46 @@
         }
       }
     },
+    "Nero" : {
+      "comment" : "Colore della carrozzeria di una carta (chiave salvata nella carta).",
+      "extractionState" : "stale",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Black"
+          }
+        }
+      }
+    },
+    "Nero Carbonio" : {
+      "comment" : "Colore della carrozzeria di una carta (chiave salvata nella carta).",
+      "extractionState" : "stale",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Carbon Black"
+          }
+        }
+      }
+    },
     "Nessun modello trovato" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "No models found"
+          }
+        }
+      }
+    },
+    "Nessun modello trovato." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No models found."
           }
         }
       }
@@ -2813,6 +3168,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "spotter_name"
+          }
+        }
+      }
+    },
+    "Non confermata: nessuna carta" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Not confirmed: no card"
           }
         }
       }
@@ -3511,6 +3876,16 @@
         }
       }
     },
+    "Riceverai la carta e i punti quando la verifica conferma il modello. Trovi lo stato nella cronologia." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "You'll get the card and the points once the verification confirms the model. You can check the status in your history."
+          }
+        }
+      }
+    },
     "Ricompensa %lld punti esperienza" : {
       "localizations" : {
         "en" : {
@@ -3633,6 +4008,30 @@
         }
       }
     },
+    "Rosso" : {
+      "comment" : "Colore della carrozzeria di una carta (chiave salvata nella carta).",
+      "extractionState" : "stale",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Red"
+          }
+        }
+      }
+    },
+    "Rosso Monza" : {
+      "comment" : "Colore della carrozzeria di una carta (chiave salvata nella carta).",
+      "extractionState" : "stale",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Monza Red"
+          }
+        }
+      }
+    },
     "Salta" : {
       "localizations" : {
         "en" : {
@@ -3684,6 +4083,16 @@
         }
       }
     },
+    "Scatta un'altra foto" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Take another photo"
+          }
+        }
+      }
+    },
     "Scatta una foto" : {
       "localizations" : {
         "en" : {
@@ -3710,6 +4119,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Choose from library"
+          }
+        }
+      }
+    },
+    "Scegli il modello" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choose the model"
           }
         }
       }
@@ -4077,16 +4496,6 @@
         }
       }
     },
-    "Torna al mirino" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Back to the viewfinder"
-          }
-        }
-      }
-    },
     "Trascina per spostare, pizzica per ingrandire" : {
       "localizations" : {
         "en" : {
@@ -4414,12 +4823,56 @@
         }
       }
     },
+    "Verde" : {
+      "comment" : "Colore della carrozzeria di una carta (chiave salvata nella carta).",
+      "extractionState" : "stale",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Green"
+          }
+        }
+      }
+    },
+    "Verde Montreal" : {
+      "comment" : "Colore della carrozzeria di una carta (chiave salvata nella carta).",
+      "extractionState" : "stale",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Montreal Green"
+          }
+        }
+      }
+    },
     "Verifica" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Verify"
+          }
+        }
+      }
+    },
+    "Verifica in corso" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verification in progress"
+          }
+        }
+      }
+    },
+    "Verificata" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verified"
           }
         }
       }
@@ -4454,6 +4907,18 @@
         }
       }
     },
+    "Viola" : {
+      "comment" : "Colore della carrozzeria di una carta (chiave salvata nella carta).",
+      "extractionState" : "stale",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Purple"
+          }
+        }
+      }
+    },
     "Vuoi uscire?" : {
       "localizations" : {
         "en" : {
@@ -4480,17 +4945,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Unknown area"
-          }
-        }
-      }
-    },
-    "Caricamento" : {
-      "comment" : "VoiceOver: contenuto in caricamento (skeleton).",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Loading"
           }
         }
       }

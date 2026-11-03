@@ -44,12 +44,12 @@ struct RootGate: View {
     var body: some View {
         Group {
             switch phase {
-            case .loading:
-                // Sessione salvata ancora in caricamento: sfondo neutro, niente flash di login.
+            case .loading where !hasOnboarded:
                 CSColor.base.ignoresSafeArea()
-            case .app:
-                RootShellView()
-                    .transition(.opacity)
+            // Stesso ramo per caricamento e app: il guscio non si ricrea quando il profilo arriva.
+            // Chi torna vede subito mappa e pannello (con gli skeleton), non uno schermo vuoto.
+            case .loading, .app:
+                RootShellView(isLocked: phase == .loading)
             case .login:
                 LoginView()
                     .transition(.move(edge: .trailing).combined(with: .opacity))
@@ -122,6 +122,7 @@ struct RootGate: View {
             if let old, old != .signedOut {
                 AppServices.analytics.track(.signedOut)
                 AppServices.analytics.reset()
+                RecognitionStats.reset()
             }
         case .guest:
             identifiedUserId = nil

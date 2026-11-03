@@ -67,7 +67,8 @@ struct RevealInfo: Equatable, Sendable {
 @Observable
 final class CaptureViewModel {
 
-    enum Phase: Equatable { case aiming, processing, result, saved }
+    /// `submitted`: modello scelto a mano e foto inviata in verifica (nessuna carta per ora).
+    enum Phase: Equatable { case aiming, processing, result, saved, submitted }
 
     /// Cosa fa il bottone "Riprova" del banner d'errore.
     enum Retry: Equatable {
@@ -86,7 +87,15 @@ final class CaptureViewModel {
     /// quindi `nil` finché l'anonimizzazione non è finita.
     var previewImage: UIImage?
     var candidates: [VehicleCandidate] = []
+    /// Colore della carrozzeria letto dalla foto ("" se il riconoscimento non lo dà).
+    private var photoColor = ""
     var selected: VehicleCandidate?
+    /// Ultimo riconoscimento completo (classifica, vettore, tempi): solo per metriche e feedback.
+    private(set) var recognition: RecognitionResult?
+    /// Candidato preselezionato all'arrivo dei risultati (nil con bassa confidenza).
+    private var preselected: VehicleCandidate?
+    /// Classifica del motore (id catalogo) per sapere a che posto era l'auto cercata a mano.
+    var engineRanking: [String: Int] { recognition?.familyRank ?? [:] }
     var lastReward = 0
     /// Carta appena salvata, per il reveal.
     private(set) var savedCard: SpotCard?
@@ -94,6 +103,10 @@ final class CaptureViewModel {
     private(set) var revealInfo: RevealInfo?
     /// Salvataggio in corso (il confronto foto è asincrono): evita il doppio tocco.
     private(set) var isSaving = false
+    /// Richiesta di verifica appena inviata ("Nessuna di queste" → modello scelto a mano).
+    private(set) var submittedReview: CardReview?
+    /// Invio in verifica in corso: al posto dei candidati c'è lo skeleton del pannello.
+    private(set) var isSubmittingReview = false
     /// Messaggio d'errore per l'utente (mai testo tecnico).
     private(set) var errorMessage: String?
     /// Cambia a ogni errore: serve a far ripartire il timer di auto-chiusura.
@@ -106,7 +119,11 @@ final class CaptureViewModel {
         return first.confidence < Self.lowConfidenceThreshold
     }
 
-    private let recognizer: any RecognitionService = AppConfig.makeRecognitionService()
+    private let recognizer: any RecognitionService = {
+        captureLog.info("Riconoscimento: \(String(describing: AppConfig.recognitionMode))")
+        return AppConfig.makeRecognitionService()
+    }()
+    private let reviewService: any CardReviewService = AppConfig.makeReviewService()
     private let areaResolver: any AreaResolving = LocationAreaResolver()
     /// Quartiere/città dello scatto, risolto in parallelo alla pipeline (solo il nome, mai coordinate).
     private var spottedArea: String?
@@ -223,20 +240,22 @@ final class CaptureViewModel {
 
     private func recognize(_ data: Data) async {
         do {
-            let result = try await AppServices.errors.measure("capture.recognize", operation: "capture") {
+            let recognized = try await AppServices.errors.measure("capture.recognize", operation: "capture") {
                 try await recognizer.recognize(imageData: data)
             }
+            let result = recognized.candidates
             guard !result.isEmpty else {
                 finish(.noVehicle)
                 fail(.noVehicleFound); return
             }
+            recognition = recognized
             candidates = result
+            photoColor = result.first?.colorName ?? ""
             // Con bassa confidenza nessuna preselezione: sceglie l'utente.
             selected = isLowConfidence ? nil : result.first
+            preselected = selected
             phase = .result
-            if let top = result.first {
-                AppServices.errors.metric(distribution: "recognition.confidence", value: top.confidence)
-            }
+            reportRecognition(recognized)
             finish(.success, candidates: result.count)
             announceResults(result)
         } catch {
@@ -282,7 +301,7 @@ final class CaptureViewModel {
         let capturedAt = Date.now
         let card = StoredCard(
             make: candidate.make, model: candidate.model, year: year,
-            rarity: a.rarity, colorName: a.colorName,
+            rarity: a.rarity, colorName: photoColor,
             power: a.power, agility: a.agility, presence: a.presence,
             spottedArea: area, capturedAt: capturedAt,
             photo: photo
@@ -361,6 +380,7 @@ final class CaptureViewModel {
             rarity: String(describing: a.rarity), make: candidate.make,
             isFirstCard: isFirstCard, isNewMake: isNewMake, xpGained: xp))
         AppServices.errors.metric(count: "card.saved", attributes: ["rarity": .string(String(describing: a.rarity))])
+        reportChoice(candidate)
         errorMessage = nil
         savedCard = card.asSpotCard
         phase = .saved
@@ -370,12 +390,87 @@ final class CaptureViewModel {
         AccessibilityNotification.Announcement(spoken).post()
     }
 
+    /// Modello scelto a mano: la foto (già anonimizzata) va in verifica. Carta e punti arrivano
+    /// solo all'approvazione, dal server (`card_reviews` → `cards`) col pull normale.
+    func submitForReview(make: String, model: String, catalogModelId: String?, year: Int?) async {
+        guard phase == .result, !isSaving else { return }
+        guard let ownerId = SyncService.shared?.userId else {
+            showError(CardReviewError.signInRequired.localizedDescription, retry: .dismiss); return
+        }
+        isSaving = true
+        isSubmittingReview = true
+        defer { isSaving = false; isSubmittingReview = false }
+        let estimate = year ?? Calendar.current.component(.year, from: .now)
+        let a = RarityEngine.assess(make: make, model: model, year: estimate)
+        guard let photo = photoJPEG ?? anonymizedImage.flatMap({ PhotoEncoding.jpeg($0) }) else {
+            fail(.photoUnreadable); return
+        }
+        await awaitSpot(upTo: Self.spotWait)
+        guard phase == .result else { return }
+        let id = UUID()
+        var review = CardReview(
+            id: id, ownerId: ownerId, make: make, model: model, catalogModelId: catalogModelId,
+            year: estimate, rarity: a.rarity.rawValue, colorName: photoColor,
+            power: a.power, agility: a.agility, presence: a.presence,
+            photoPath: CardReview.photoPath(ownerId: ownerId, id: id),
+            spottedArea: spottedArea ?? String(localized: "Zona sconosciuta"), capturedAt: .now)
+        do {
+            review.status = try await reviewService.submit(review, photo: photo)
+        } catch {
+            captureLog.error("Invio in verifica fallito: \(error.localizedDescription)")
+            AppServices.errors.record(error, area: .capture, step: "submit_review")
+            showError(AppError.shown(for: error, fallback: .saveCardFailed), retry: .dismiss)
+            return
+        }
+        guard phase == .result else { return }
+        reportManualChoice(review, catalogModelId: catalogModelId)
+        // Approvata subito da Gemini: la carta è già sul server, la si scarica.
+        if review.status == .approved, let sync = SyncService.shared {
+            Task { await sync.syncNow(force: true) }
+        }
+        submittedReview = review
+        errorMessage = nil
+        phase = .submitted
+    }
+
+    /// "Riprova" dai risultati: nessuna scelta, si rifà la foto.
+    func retake() {
+        if phase == .result { reportNoChoice() }
+        AppServices.analytics.track(.captureRetried(reason: "retake"))
+        reset()
+    }
+
+    /// La cattura si chiude a metà (X o swipe): in elaborazione, sui risultati o nella scelta manuale.
+    func abandon(manualPickerShown: Bool) {
+        let where_: String
+        switch phase {
+        case .processing: where_ = "processing"
+        case .result: where_ = manualPickerShown ? "manual" : "result"
+        case .aiming, .saved, .submitted: return
+        }
+        if phase == .result { reportNoChoice() }
+        AppServices.analytics.track(.captureAbandoned(phase: where_))
+        AppServices.errors.metric(count: "capture.abandoned", attributes: ["phase": .string(where_)])
+    }
+
+    /// "Nessuna di queste": il motore ha sbagliato tutti i candidati.
+    func noneOfTheseTapped() {
+        AppServices.analytics.track(.noneOfTheseTapped(
+            top1Confidence: Self.percent(recognition?.top1Confidence ?? 0), candidatesShown: candidates.count))
+        AppServices.analytics.track(.manualPickerOpened)
+        AppServices.errors.metric(count: "recognition.none_of_these")
+    }
+
     func reset() {
         clearCapture()
         candidates = []
+        recognition = nil
+        preselected = nil
+        photoColor = ""
         selected = nil
         savedCard = nil
         revealInfo = nil
+        submittedReview = nil
         errorMessage = nil
         phase = .aiming
     }
@@ -405,6 +500,99 @@ final class CaptureViewModel {
         ])
     }
 
+    nonisolated static func percent(_ value: Double) -> Int { Int((min(1, max(0, value)) * 100).rounded()) }
+
+    /// Riconoscimento riuscito: prodotto su Mixpanel, salute del motore su Sentry.
+    private func reportRecognition(_ r: RecognitionResult) {
+        guard let top = r.candidates.first else { return }
+        let engine = r.engine.rawValue
+        let level: String = switch top.confidenceLevel {
+        case .alta: "high"
+        case .media: "medium"
+        case .bassa: "low"
+        }
+        AppServices.analytics.track(.recognitionCompleted(
+            engine: engine, source: captureSource.rawValue, top1Confidence: Self.percent(top.confidence),
+            confidenceLevel: level, margin: Self.percent(r.margin), topMake: top.make,
+            color: top.colorName, isLowConfidence: isLowConfidence, candidates: r.candidates.count))
+
+        let errors = AppServices.errors
+        let attrs: TelemetryAttributes = ["engine": .string(engine), "source": .string(captureSource.rawValue)]
+        errors.metric(distribution: "recognition.confidence", value: top.confidence)
+        errors.metric(distribution: "recognition.margin", value: r.margin, attributes: attrs)
+        errors.metric(count: "recognition.engine", attributes: attrs)
+        errors.metric(count: "recognition.color", attributes: ["color": .string(top.colorName ?? "unknown")])
+        if isLowConfidence { errors.metric(count: "recognition.low_confidence", attributes: attrs) }
+        // Tempi dei passi on-device, con lo stato del telefono che li influenza.
+        let device: TelemetryAttributes = [
+            "thermal": .string(Self.thermalName), "low_power": .bool(ProcessInfo.processInfo.isLowPowerModeEnabled),
+            "cold": .bool(r.timings["load"] != nil),
+        ]
+        if let ms = r.timings["load"] {
+            errors.metric(distribution: "recognition.load_ms", value: ms, unit: .millisecond, attributes: device)
+        }
+        if let ms = r.timings["preprocess"] {
+            errors.metric(distribution: "recognition.preprocess_ms", value: ms, unit: .millisecond, attributes: device)
+        }
+        if let ms = r.timings["encode"] {
+            errors.metric(distribution: "recognition.encode_ms", value: ms, unit: .millisecond, attributes: device)
+        }
+        if let ms = r.timings["rank"] {
+            errors.metric(distribution: "recognition.rank_ms", value: ms, unit: .millisecond, attributes: device)
+        }
+        #if !DEBUG
+        // In produzione il mock significa encoder mancante nell'app: riconoscimento finto.
+        if r.engine == .mock {
+            errors.log("recognition running on mock in production", level: .error, attributes: attrs)
+        }
+        #endif
+    }
+
+    /// Carta salvata da un candidato: misura della precisione reale.
+    private func reportChoice(_ chosen: VehicleCandidate) {
+        guard let r = recognition, let index = r.candidates.firstIndex(of: chosen) else { return }
+        let rank = index + 1
+        let wasPreselected = preselected != nil
+        AppServices.analytics.track(.candidateSelected(
+            rank: rank, wasPreselected: wasPreselected, changedSelection: wasPreselected && preselected != chosen,
+            chosenConfidence: Self.percent(chosen.confidence), top1Confidence: Self.percent(r.top1Confidence),
+            sameMakeAsTop1: chosen.make == r.candidates.first?.make))
+        AppServices.errors.metric(count: "recognition.choice", attributes: [
+            "rank": .int(rank), "engine": .string(r.engine.rawValue)])
+        RecognitionStats.record(rank == 1 ? .top1 : .top3)
+        RecognitionFeedback(result: r, source: captureSource.rawValue, outcome: rank == 1 ? .top1 : .top3,
+                            chosenModelId: chosen.catalogModelId).send()
+    }
+
+    /// Modello cercato a mano e inviato in verifica.
+    private func reportManualChoice(_ review: CardReview, catalogModelId: String?) {
+        AppServices.analytics.track(.reviewSubmitted(
+            make: review.make, rarity: review.rarity,
+            top1Confidence: Self.percent(recognition?.top1Confidence ?? 0), initialStatus: review.status.rawValue))
+        AppServices.errors.metric(count: "review.submitted", attributes: ["status": .string(review.status.rawValue)])
+        RecognitionStats.record(.manual)
+        if let r = recognition {
+            RecognitionFeedback(result: r, source: captureSource.rawValue, outcome: .manual,
+                                chosenModelId: catalogModelId).send()
+        }
+    }
+
+    /// Risultati visti ma nessuna scelta (riprova o chiusura): il motore non ha convinto.
+    private func reportNoChoice() {
+        guard let r = recognition else { return }
+        RecognitionFeedback(result: r, source: captureSource.rawValue, outcome: .none, chosenModelId: nil).send()
+    }
+
+    private static var thermalName: String {
+        switch ProcessInfo.processInfo.thermalState {
+        case .nominal: "nominal"
+        case .fair: "fair"
+        case .serious: "serious"
+        case .critical: "critical"
+        @unknown default: "unknown"
+        }
+    }
+
     /// Esito dal tipo di errore del riconoscimento, senza leggerne il contenuto.
     private static func outcome(for error: any Error) -> Outcome {
         let summary = ErrorSummary(error)
@@ -414,6 +602,7 @@ final class CaptureViewModel {
             switch recognition {
             case .noMatch: return .noVehicle
             case .network, .unauthorized, .rateLimited: return .recognitionFailed
+            case .modelUnavailable: return .error
             }
         }
         return .error
@@ -436,6 +625,9 @@ final class CaptureViewModel {
     func retry(into context: ModelContext) async {
         let kind = errorRetry
         errorMessage = nil
+        if kind != .dismiss {
+            AppServices.analytics.track(.captureRetried(reason: String(describing: kind)))
+        }
         switch kind {
         case .recognize:
             guard let data = safeData else { dismissError(); return }

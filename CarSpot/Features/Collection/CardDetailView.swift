@@ -3,6 +3,8 @@ import SwiftData
 
 struct CardDetailView: View {
     let card: SpotCard
+    /// Da dove si apre (statistiche): "collection" | "history" | "map" | "model_detail".
+    var source = "collection"
     /// Per contare le copie del modello (le ripetizioni non contano).
     @Query private var stored: [StoredCard]
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -20,7 +22,7 @@ struct CardDetailView: View {
     private var infoRows: [(label: LocalizedStringKey, value: String, icon: String)] {
         [("Zona", card.spottedArea, "mappin.and.ellipse"),
          ("Quando", relativeDay(card.spottedDaysAgo), "clock"),
-         ("Colore", card.colorName, "paintpalette")]
+         ("Colore", card.localizedColor, "paintpalette")]
             .filter { !$0.value.trimmingCharacters(in: .whitespaces).isEmpty }
     }
 
@@ -85,7 +87,7 @@ struct CardDetailView: View {
             if !reduceMotion { motion.start() }
             // Nome del case (es. "epica"), stabile e indipendente dalla lingua.
             AppServices.errors.metric(count: "card.view", attributes: ["rarity": .string(String(describing: card.rarity))])
-            AppServices.analytics.track(.cardViewed(rarity: String(describing: card.rarity)))
+            AppServices.analytics.track(.cardViewed(rarity: String(describing: card.rarity), source: source))
         }
         .onDisappear { motion.stop() }
     }

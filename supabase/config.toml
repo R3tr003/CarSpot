@@ -39,6 +39,12 @@ enabled = true
 enabled = true
 verify_jwt = false
 
+# Verifica delle carte scelte a mano (Gemini → approved / rejected / needs_review).
+# Stessa sicurezza di `recognize`: JWT Clerk nel codice + rate limit giornaliero.
+[functions.verify-card]
+enabled = true
+verify_jwt = false
+
 # Webhook Clerk → Supabase (user.created / user.deleted). Lo chiama Clerk, non l'app:
 # niente JWT, la sicurezza è la firma Svix (secret CLERK_WEBHOOK_SIGNING_SECRET).
 [functions.clerk-webhook]

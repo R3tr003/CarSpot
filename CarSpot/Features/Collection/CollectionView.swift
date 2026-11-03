@@ -18,7 +18,6 @@ struct CollectionView: View {
     /// Altezza visibile dell'album (cambia con il detent del pannello).
     @State private var viewportHeight: CGFloat = 0
     @FocusState private var searchFocused: Bool
-    @Namespace private var zoomNamespace
 
     private let columns = Array(repeating: GridItem(.flexible(), spacing: CSSpace.sm), count: 3)
 
@@ -201,11 +200,11 @@ struct CollectionView: View {
                 Section {
                     ForEach(section.models) { entry in
                         NavigationLink {
+                            // Push normale, non zoom: dentro il pannello lo zoom oscura tutto e
+                            // lascia la mappa sbiadita senza pannello (andata e ritorno).
                             ModelDetailView(modelId: entry.id, initialEntry: entry)
-                                .navigationTransition(.zoom(sourceID: entry.id, in: zoomNamespace))
                         } label: {
                             ModelCardView(entry: entry)
-                                .matchedTransitionSource(id: entry.id, in: zoomNamespace)
                         }
                         .buttonStyle(CSPressStyle())
                     }
@@ -252,7 +251,7 @@ struct CollectionView: View {
                     ForEach(row, id: \.id) { orphan in
                         Group {
                             if let card = cardsByID[orphan.id] {
-                                OrphanCell(card: card, namespace: zoomNamespace)
+                                OrphanCell(card: card)
                             } else {
                                 Color.clear
                             }
@@ -501,17 +500,14 @@ private struct AlbumIndexOverlay: View {
 /// Foto dell'utente di un'auto che il catalogo non conosce: resta visibile come prima.
 private struct OrphanCell: View {
     let card: StoredCard
-    let namespace: Namespace.ID
     @Environment(SyncService.self) private var sync: SyncService?
 
     var body: some View {
         let spot = card.asSpotCard(failedPhotos: sync?.failedPhotos ?? [])
         NavigationLink {
             CardDetailView(card: spot)
-                .navigationTransition(.zoom(sourceID: spot.id, in: namespace))
         } label: {
             SpotCardView(card: spot, compact: true)
-                .matchedTransitionSource(id: spot.id, in: namespace)
                 // Foto ripristinata dal cloud: si scarica solo quando la carta appare.
                 .task(id: spot.id) { await sync?.loadPhotoIfNeeded(cardId: spot.id) }
         }

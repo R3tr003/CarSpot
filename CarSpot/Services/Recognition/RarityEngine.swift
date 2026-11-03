@@ -10,7 +10,6 @@ enum RarityEngine {
         var power: Int
         var agility: Int
         var presence: Int
-        var colorName: String
     }
 
     // Marques that skew exotic / collectible.
@@ -23,11 +22,6 @@ enum RarityEngine {
     ]
     private static let cityCars: Set<String> = [
         "Fiat", "Renault", "Toyota", "Peugeot", "Citroën", "Opel", "Dacia"
-    ]
-
-    private static let palette = [
-        "Rosso Monza", "Verde Montreal", "Bianco Puro", "Nero Carbonio",
-        "Argento GT", "Blu Notte", "Grigio Moda", "Giallo Modena"
     ]
 
     static func assess(make: String, model: String, year: Int?) -> Assessment {
@@ -65,9 +59,7 @@ enum RarityEngine {
         // Halo models become legendary.
         if isHaloModel(model) { rarity = .leggendaria; presence = clamp(presence + 8) }
 
-        let color = palette[Int(h % UInt64(palette.count))]
-        return Assessment(rarity: rarity, power: power, agility: agility,
-                          presence: presence, colorName: color)
+        return Assessment(rarity: rarity, power: power, agility: agility, presence: presence)
     }
 
     // MARK: helpers

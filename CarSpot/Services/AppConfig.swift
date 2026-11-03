@@ -43,6 +43,15 @@ enum AppConfig {
     /// `recognize` resta per un eventuale controllo lato server; `true` la usa per tutte le foto.
     static let useRemoteRecognition = false
 
+    /// Motore attivo con i nomi stabili delle statistiche.
+    static var recognitionEngine: RecognitionResult.Engine {
+        switch recognitionMode {
+        case .mock: .mock
+        case .onDevice: .onDevice
+        case .remote: .remote
+        }
+    }
+
     /// Remoto se forzato, altrimenti on-device; il mock solo se manca l'encoder nel bundle.
     static var recognitionMode: RecognitionMode {
         if useRemoteRecognition && isSupabaseConfigured { return .remote }
@@ -76,5 +85,12 @@ enum AppConfig {
         case .onDevice: return OnDeviceRecognitionService()
         case .remote:   return RemoteRecognitionService()
         }
+    }
+
+    /// Verifica delle carte scelte a mano: serve il backend (ospite → locale, che rifiuta l'invio).
+    @MainActor
+    static func makeReviewService() -> any CardReviewService {
+        guard let backend = SupabaseBackend.shared else { return LocalCardReviewService() }
+        return SupabaseCardReviewService(store: SupabaseCloudStore(client: backend.client))
     }
 }

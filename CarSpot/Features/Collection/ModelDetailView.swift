@@ -18,8 +18,10 @@ struct ModelDetailView: View {
     @Query(filter: #Predicate<StoredCard> { $0.isRepeat == false },
            sort: \StoredCard.capturedAt, order: .reverse) private var stored: [StoredCard]
     @State private var detail: Detail?
-    /// Voce della griglia di provenienza: la carta c'è già al primo frame, dopo lo zoom.
+    /// Voce della griglia di provenienza: la carta c'è già al primo frame.
     @State private var entry: AlbumModelEntry?
+    /// `model_detail_opened` una volta sola per apertura (il calcolo si ripete se cambiano le carte).
+    @State private var tracked = false
 
     init(modelId: String, initialEntry: AlbumModelEntry? = nil) {
         self.modelId = modelId
@@ -80,6 +82,11 @@ struct ModelDetailView: View {
         let entry = makeEntry(index: index, model: model, make: make, rows: rows)
         self.entry = entry
         detail = Detail(rows: rows, entry: entry, photos: photos, cardsByID: byID)
+        if !tracked {
+            tracked = true
+            AppServices.analytics.track(.modelDetailOpened(
+                make: make.name, isFound: entry.isFound, versionsCount: rows.filter { !$0.isOtherVersion }.count))
+        }
     }
 
     /// Voce della carta grande, ricavata dalle righe delle versioni.
@@ -421,7 +428,7 @@ private struct PhotoCell: View {
 
     var body: some View {
         NavigationLink {
-            CardDetailView(card: card.asSpotCard(failedPhotos: failedPhotos))
+            CardDetailView(card: card.asSpotCard(failedPhotos: failedPhotos), source: "model_detail")
         } label: {
             PhotoThumbnail(card: card, isPending: card.isPhotoPending && !failedPhotos.contains(card.id))
                 .aspectRatio(1, contentMode: .fit)

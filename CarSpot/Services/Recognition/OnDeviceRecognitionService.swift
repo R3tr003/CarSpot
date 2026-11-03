@@ -15,18 +15,53 @@ actor OnDeviceRecognitionService: RecognitionService {
     /// L'encoder è gitignorato (93 MB): senza, `AppConfig` ripiega sul mock.
     static var isAvailable: Bool { Bundle.main.url(forResource: "CarEncoder", withExtension: "mlmodelc") != nil }
 
+    /// Encoder + quantizzazione: va cambiato quando si rigenera `CarEncoder` (la versione del
+    /// catalogo si aggiunge da `car-labels.json`).
+    static let encoderVersion = "siglip2b-pal8"
+    /// Candidati mostrati; la classifica per le metriche arriva fino a `rankingDepth`.
+    static let shownCandidates = 3
+    static let rankingDepth = 50
+
     private var loaded: (model: MLModel, ranker: CarRanker)?
 
-    func recognize(imageData: Data) async throws -> [VehicleCandidate] {
+    func recognize(imageData: Data) async throws -> RecognitionResult {
+        var timings: [String: Double] = [:]
+        var t = ContinuousClock.now
+        let cold = loaded == nil
         let (model, ranker) = try load()
+        if cold { timings["load"] = Self.ms(since: t) }
+
+        t = .now
         let input = try MLDictionaryFeatureProvider(dictionary: ["pixel_values": try Self.pixels(from: imageData)])
+        timings["preprocess"] = Self.ms(since: t)
+
+        t = .now
         let output = try Self.predict(model, input)
-        guard let embedding = output.featureValue(for: "image_embeds")?.multiArrayValue else {
-            throw RecognitionError.noMatch
+        guard let array = output.featureValue(for: "image_embeds")?.multiArrayValue else {
+            throw RecognitionError.modelUnavailable
         }
-        let result = ranker.rank(embedding: (0..<embedding.count).map { embedding[$0].floatValue })
-        guard !result.isEmpty else { throw RecognitionError.noMatch }
-        return result
+        timings["encode"] = Self.ms(since: t)
+
+        t = .now
+        let embedding = (0..<array.count).map { array[$0].floatValue }
+        let ranked = ranker.rank(embedding: embedding, limit: Self.rankingDepth)
+        timings["rank"] = Self.ms(since: t)
+        guard !ranked.isEmpty else { throw RecognitionError.noMatch }
+
+        let candidates = Array(ranked.prefix(Self.shownCandidates))
+        log.info("On-device: \(candidates.map { "\($0.title) \($0.confidencePercent)%" }.joined(separator: " · ")) · colore \(candidates.first?.colorName ?? "-")")
+        let norm = sqrt(vDSP.sumOfSquares(embedding))
+        return RecognitionResult(
+            candidates: candidates, engine: .onDevice, version: ranker.version,
+            ranking: ranked.compactMap(\.catalogModelId),
+            familyRank: ranker.familyRanks(of: ranked.compactMap(\.catalogModelId)),
+            embedding: norm > 0 ? vDSP.divide(embedding, norm) : nil,
+            timings: timings)
+    }
+
+    private static func ms(since start: ContinuousClock.Instant) -> Double {
+        let d = ContinuousClock.now - start
+        return Double(d.components.seconds) * 1_000 + Double(d.components.attoseconds) / 1e15
     }
 
     /// Versione sincrona: `MLModel` non è Sendable (quella async lo farebbe uscire dall'actor),
@@ -42,13 +77,22 @@ actor OnDeviceRecognitionService: RecognitionService {
               let vectors = Bundle.main.url(forResource: "car-embeddings", withExtension: "f16"),
               let labels = Bundle.main.url(forResource: "car-labels", withExtension: "json") else {
             log.error("Risorse del riconoscimento mancanti nel bundle")
-            throw RecognitionError.noMatch
+            throw RecognitionError.modelUnavailable
         }
+        let start = ContinuousClock.now
         let config = MLModelConfiguration()
         config.computeUnits = .all
         let model = try MLModel(contentsOf: modelURL, configuration: config)
-        let ranker = try CarRanker(labels: Data(contentsOf: labels), vectors: Data(contentsOf: vectors))
+        let colors = Bundle.main.url(forResource: "car-colors", withExtension: "f16").flatMap { try? Data(contentsOf: $0) }
+        let ranker: CarRanker
+        do {
+            ranker = try CarRanker(labels: Data(contentsOf: labels), vectors: Data(contentsOf: vectors), colors: colors)
+        } catch {
+            log.error("Vettori del catalogo non leggibili o non coerenti")
+            throw RecognitionError.modelUnavailable
+        }
         loaded = (model, ranker)
+        log.info("On-device pronto: \(ranker.labels.models.count) modelli in \(start.duration(to: .now))")
         return (model, ranker)
     }
 
@@ -91,10 +135,13 @@ actor OnDeviceRecognitionService: RecognitionService {
 struct CarRanker: Sendable {
 
     struct Labels: Decodable, Sendable {
+        let catalogVersion: Int?
         let dim: Int
         let logitScale: Float
         /// Peso di log(1 + popolarità): favorisce le auto comuni senza escludere le rare.
         let popularityWeight: Float
+        /// Nomi dei colori (chiavi italiane del catalogo stringhe), stesso ordine di `car-colors.f16`.
+        let colors: [String]?
         let models: [Entry]
     }
 
@@ -113,16 +160,51 @@ struct CarRanker: Sendable {
     /// Matrice row-major `count × dim`, righe L2-normalizzate.
     private let matrix: [Float]
     private let prior: [Float]
+    /// Vettori di testo dei colori (`colors.count × dim`); vuoto se il file manca.
+    private let colorMatrix: [Float]
 
-    init(labels: Data, vectors: Data) throws {
+    init(labels: Data, vectors: Data, colors: Data? = nil) throws {
         let decoded = try JSONDecoder().decode(Labels.self, from: labels)
         let count = decoded.models.count
         guard vectors.count == count * decoded.dim * MemoryLayout<Float16>.size else {
-            throw RecognitionError.noMatch
+            throw RecognitionError.modelUnavailable
         }
         self.labels = decoded
         self.matrix = vectors.withUnsafeBytes { Array($0.bindMemory(to: Float16.self)).map(Float.init) }
         self.prior = decoded.models.map { decoded.popularityWeight * log1p(Float($0.popularity)) }
+        let colorCount = decoded.colors?.count ?? 0
+        if let colors, colors.count == colorCount * decoded.dim * MemoryLayout<Float16>.size {
+            self.colorMatrix = colors.withUnsafeBytes { Array($0.bindMemory(to: Float16.self)).map(Float.init) }
+        } else {
+            self.colorMatrix = []
+        }
+    }
+
+    /// Posto in classifica per ogni modello delle famiglie dei rappresentanti dati (in ordine).
+    func familyRanks(of representatives: [String]) -> [String: Int] {
+        var rankOfFamily: [Int: Int] = [:]
+        for (i, id) in representatives.enumerated() {
+            if let family = labels.models.first(where: { $0.id == id })?.family { rankOfFamily[family] = i + 1 }
+        }
+        var out: [String: Int] = [:]
+        for entry in labels.models {
+            if let rank = rankOfFamily[entry.family] { out[entry.id] = rank }
+        }
+        return out
+    }
+
+    /// Encoder + versione del catalogo dei vettori (es. "siglip2b-pal8/cat1").
+    var version: String {
+        "\(OnDeviceRecognitionService.encoderVersion)/cat\(labels.catalogVersion ?? 0)"
+    }
+
+    /// Colore della carrozzeria: il nome col vettore più vicino alla foto.
+    func color(embedding e: [Float]) -> String? {
+        guard let names = labels.colors, !colorMatrix.isEmpty, e.count == labels.dim else { return nil }
+        var cos = [Float](repeating: 0, count: names.count)
+        vDSP_mmul(colorMatrix, 1, e, 1, &cos, 1, vDSP_Length(names.count), 1, vDSP_Length(labels.dim))
+        guard let best = cos.indices.max(by: { cos[$0] < cos[$1] }) else { return nil }
+        return names[best]
     }
 
     /// Le prime `limit` famiglie per probabilità (softmax), rappresentate dal loro modello più probabile.
@@ -132,6 +214,7 @@ struct CarRanker: Sendable {
         let norm = sqrt(vDSP.sumOfSquares(embedding))
         guard norm > 0 else { return [] }
         let e = vDSP.divide(embedding, norm)
+        let colorName = color(embedding: e)
 
         var cos = [Float](repeating: 0, count: count)
         vDSP_mmul(matrix, 1, e, 1, &cos, 1, vDSP_Length(count), 1, vDSP_Length(labels.dim))
@@ -141,7 +224,8 @@ struct CarRanker: Sendable {
         let total = vDSP.sum(exp)
 
         var families: [Int: (best: Int, p: Float)] = [:]
-        for i in exp.indices.sorted(by: { exp[$0] > exp[$1] }).prefix(50) {
+        // Abbastanza modelli da riempire `limit` famiglie (più modelli per famiglia).
+        for i in exp.indices.sorted(by: { exp[$0] > exp[$1] }).prefix(max(50, limit * 4)) {
             let family = labels.models[i].family
             let p = exp[i] / total
             families[family] = families[family].map { ($0.best, $0.p + p) } ?? (i, p)
@@ -149,7 +233,8 @@ struct CarRanker: Sendable {
         return families.values.sorted { $0.p > $1.p }.prefix(limit).map { best, p in
             let entry = labels.models[best]
             return VehicleCandidate(make: entry.make, model: entry.model,
-                                    yearEstimate: Self.year(entry), confidence: Double(min(p, 1)))
+                                    yearEstimate: Self.year(entry), confidence: Double(min(p, 1)),
+                                    colorName: colorName, catalogModelId: entry.id)
         }
     }
 

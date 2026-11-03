@@ -61,8 +61,10 @@ struct SpotCardView: View {
                             Label(String(card.year), systemImage: "calendar")
                             Spacer(minLength: CSSpace.xs)
                         }
-                        Label(card.colorName, systemImage: "paintpalette.fill")
-                            .lineLimit(1).minimumScaleFactor(0.8)
+                        if !card.colorName.isEmpty {
+                            Label(card.localizedColor, systemImage: "paintpalette.fill")
+                                .lineLimit(1).minimumScaleFactor(0.8)
+                        }
                     }
                     .font(CSFont.caption(12))
                     .foregroundStyle(CSColor.inkSecondary)
@@ -120,7 +122,7 @@ struct SpotCardView: View {
         var parts = ["\(card.make) \(card.model)"]
         if card.year > 0 { parts.append(String(card.year)) }
         parts.append(card.rarity.localizedName)
-        parts.append(card.colorName)
+        if !card.colorName.isEmpty { parts.append(card.localizedColor) }
         if copies > 1 { parts.append(String(localized: "\(copies) copie")) }
         return parts.joined(separator: ", ")
     }

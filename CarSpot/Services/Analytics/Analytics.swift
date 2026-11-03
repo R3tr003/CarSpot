@@ -58,8 +58,27 @@ enum AnalyticsEvent: Sendable {
     case captureStarted(source: String)   // "camera" | "library" | "auto"
     case captureCompleted(outcome: AnalyticsCaptureOutcome, source: String, durationMs: Int, candidates: Int)
     case cardSaved(rarity: String, make: String, isFirstCard: Bool, isNewMake: Bool, xpGained: Int)
-    case cardViewed(rarity: String)
+    case cardViewed(rarity: String, source: String)  // source: "collection" | "history" | "map" | "model_detail"
     case collectionFiltered(filter: String)  // "all" o valore di `Rarity`
+    case modelDetailOpened(make: String, isFound: Bool, versionsCount: Int)
+    case mapPinTapped(clusterSize: Int)
+    // Riconoscimento: confidenze in percentuale (0…100). Mai il modello (solo la marca).
+    case recognitionCompleted(engine: String, source: String, top1Confidence: Int, confidenceLevel: String,
+                              margin: Int, topMake: String, color: String?, isLowConfidence: Bool, candidates: Int)
+    case candidateSelected(rank: Int, wasPreselected: Bool, changedSelection: Bool,
+                           chosenConfidence: Int, top1Confidence: Int, sameMakeAsTop1: Bool)
+    case noneOfTheseTapped(top1Confidence: Int, candidatesShown: Int)
+    case manualPickerOpened
+    /// `rankInEngine`: posizione dell'auto scelta nella classifica del motore (nil = oltre 50).
+    case manualModelSelected(make: String, rankInEngine: Int?, queryLength: Int, searches: Int,
+                             resultsCount: Int, timeToPickMs: Int)
+    case manualConfirm(confirmed: Bool)
+    case reviewSubmitted(make: String, rarity: String, top1Confidence: Int, initialStatus: String)
+    case reviewResolved(status: String, resolvedBy: String?, hoursToResolution: Int)
+    case captureAbandoned(phase: String)  // "processing" | "result" | "manual"
+    case captureRetried(reason: String)   // "retake" | "recognize" | "anonymize" | "save"
+    case revealViewed(rarity: String, skipped: Bool, watchedMs: Int, isRepeat: Bool, copyNumber: Int, isNewMake: Bool)
+    case revealAction(action: String)     // "capture_another" | "done"
     // Gioco
     case challengeClaimed(id: String, reward: Int)
     case levelUp(level: Int)
@@ -90,6 +109,17 @@ struct AnalyticsProfile: Sendable, Equatable {
     var firstCaptureAt: Date?
     /// Come si è registrato l'utente; lo riempie il servizio, non il chiamante.
     var signupMethod: String?
+    // Riconoscimento (contatori locali di `RecognitionStats`)
+    var capturesCount = 0
+    /// Percentuale di catture in cui il primo suggerimento era giusto; nil senza catture.
+    var top1AcceptRate: Int?
+    var manualCorrections = 0
+    var reviewsApproved = 0
+    var reviewsRejected = 0
+    /// Marca più catturata (la marca è ammessa dalle regole privacy).
+    var favoriteMake: String?
+    /// Com'è andata la prima cattura: "top1" | "top3" | "manual" (setOnce).
+    var firstCaptureResult: String?
 }
 
 /// Consenso GDPR alle statistiche: finché non è `.granted` non parte nulla.

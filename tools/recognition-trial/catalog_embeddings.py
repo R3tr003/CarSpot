@@ -205,6 +205,32 @@ APP = HERE.parent.parent / "CarSpot" / "Services" / "Recognition" / "Resources"
 APP_BETA = 2.0
 
 
+# Colore della carrozzeria, zero-shot con lo stesso encoder. Chiave = nome italiano mostrato
+# nell'app (tradotto via Localizable.xcstrings); valore = colore nei prompt inglesi.
+COLORS = {
+    "Bianco": "white", "Nero": "black", "Grigio": "grey", "Argento": "silver", "Rosso": "red",
+    "Blu": "blue", "Azzurro": "light blue", "Verde": "green", "Giallo": "yellow",
+    "Arancione": "orange", "Marrone": "brown", "Beige": "beige", "Viola": "purple",
+    "Bordeaux": "dark red burgundy",
+}
+COLOR_TEMPLATES = ["a photo of a {c} car.", "a {c} car parked on the street.", "a {c} colored vehicle."]
+
+
+@torch.no_grad()
+def color_embeddings() -> np.ndarray:
+    model, proc = load_model("base")
+    out = []
+    for c in COLORS.values():
+        inp = proc(text=[t.format(c=c) for t in COLOR_TEMPLATES], padding="max_length",
+                   max_length=64, truncation=True, return_tensors="pt").to(model.device)
+        f = model.get_text_features(**inp)
+        f = f if isinstance(f, torch.Tensor) else f.pooler_output
+        f = f / f.norm(dim=-1, keepdim=True)
+        m = f.mean(0)
+        out.append((m / m.norm()).cpu().numpy())
+    return np.stack(out)
+
+
 def export_app(_args) -> None:
     """Scrive nel bundle dell'app la matrice testo e le etichette (con famiglia e popolarità)."""
     _, makes, models = load_catalog()
@@ -215,10 +241,11 @@ def export_app(_args) -> None:
     # Encoder (93 MB, gitignorato: si rigenera con convert_coreml.py). Senza, l'app usa il mock.
     shutil.rmtree(APP / ENCODER.name, ignore_errors=True)
     shutil.copytree(ENCODER, APP / ENCODER.name)
+    color_embeddings().astype(np.float16).tofile(APP / "car-colors.f16")
     fam = families(models)
     labels = {
         "catalogVersion": meta["catalogVersion"], "dim": meta["dim"], "logitScale": meta["logitScale"],
-        "popularityWeight": APP_BETA,
+        "popularityWeight": APP_BETA, "colors": list(COLORS),
         "models": [{"id": m["id"], "make": makes[m["makeId"]]["name"], "model": m["name"],
                     "family": fam[i], "popularity": m["popularity"],
                     "yearStart": m["yearStart"], "yearEnd": m["yearEnd"]} for i, m in enumerate(models)],

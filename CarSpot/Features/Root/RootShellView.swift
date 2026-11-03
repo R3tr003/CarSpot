@@ -8,6 +8,9 @@ import SwiftUI
 /// trascinamento da qualunque punto, passaggio scroll ↔ pannello, molle di sistema,
 /// card flottante con angoli concentrici da piccola/media e a tutta larghezza da alta.
 struct RootShellView: View {
+    /// All'avvio, mentre login e profilo si verificano: guscio visibile ma non toccabile
+    /// (niente catture prima di sapere di chi sono).
+    var isLocked = false
     @State private var selection: Screen = Self.initialScreen
     @State private var mapHost = MapHost()
     @State private var location = LocationManager()
@@ -17,6 +20,10 @@ struct RootShellView: View {
     @State private var detent: PresentationDetent = Self.mediumDetent
     /// Carte del segnaposto (o gruppo) toccato sulla mappa; vuoto = pannello normale.
     @State private var spotIDs: [UUID] = []
+    /// Il pannello compare insieme alla mappa, senza scivolare dal basso: mai mappa vuota.
+    @State private var panelShown = false
+    /// Quando il guscio è comparso: misura quanto resta bloccato in attesa del profilo.
+    @State private var appearedAt = Date.now
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     /// Piccola: solo titolo + tab bar (come Flighty). Media: metà mappa. Alta: sotto l'isola.
@@ -65,14 +72,18 @@ struct RootShellView: View {
             #endif
             .task { location.request() }
             .onAppear {
+                var instant = Transaction()
+                instant.disablesAnimations = true
+                withTransaction(instant) { panelShown = true }
                 let selection = $spotIDs
                 mapHost.onSelectionChange = { ids in
+                    if !ids.isEmpty { AppServices.analytics.track(.mapPinTapped(clusterSize: ids.count)) }
                     withAnimation(Self.spotAnimation(reduceMotion: UIAccessibility.isReduceMotionEnabled)) {
                         selection.wrappedValue = ids
                     }
                 }
             }
-            .sheet(isPresented: .constant(true)) { panel }
+            .sheet(isPresented: $panelShown) { panel }
     }
 
     // MARK: - Pannello
@@ -96,6 +107,12 @@ struct RootShellView: View {
         }
         .tabBarMinimizeBehavior(.onScrollDown)
         .tint(CSColor.accent)
+        .disabled(isLocked)
+        .onChange(of: isLocked) { _, locked in
+            guard !locked else { return }
+            AppServices.errors.metric(distribution: "startup.locked_ms",
+                                      value: Date.now.timeIntervalSince(appearedAt) * 1000, unit: .millisecond)
+        }
         .overlay {
             if !spotIDs.isEmpty {
                 MapSpotPanel(ids: spotIDs, onClose: closeSpot, onOpenDetail: { detent = .large })

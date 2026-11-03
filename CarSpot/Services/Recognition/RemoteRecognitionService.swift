@@ -15,7 +15,7 @@ struct RemoteRecognitionService: RecognitionService {
         try await AppServices.auth.sessionToken()
     }
 
-    func recognize(imageData: Data) async throws -> [VehicleCandidate] {
+    func recognize(imageData: Data) async throws -> RecognitionResult {
         // Token di sessione Clerk (~1 min): senza sessione non si chiama nemmeno la function.
         guard let token = try await Self.sessionToken() else {
             throw RecognitionError.unauthorized
@@ -41,7 +41,7 @@ struct RemoteRecognitionService: RecognitionService {
             }
             let decoded = try JSONDecoder().decode(Response.self, from: data)
             guard !decoded.candidates.isEmpty else { throw RecognitionError.noMatch }
-            return decoded.candidates
+            return RecognitionResult(candidates: decoded.candidates, engine: .remote)
         } catch let error as RecognitionError {
             throw error
         } catch {

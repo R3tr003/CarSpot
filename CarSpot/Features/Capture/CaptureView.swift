@@ -29,6 +29,7 @@ struct CaptureView: View {
     @State private var shutterBusy = false
     @State private var flashCount = 0
     @State private var showHint = true
+    @State private var showModelPicker = false
 
     var body: some View {
         ZStack {
@@ -38,7 +39,13 @@ struct CaptureView: View {
             ZStack {
                 if vm.phase == .saved, let card = vm.savedCard, let info = vm.revealInfo {
                     CardRevealView(card: card, photo: vm.anonymizedImage, info: info,
-                                   onAnother: { vm.reset() }, onDone: { dismiss() })
+                                   onAnother: {
+                                       AppServices.analytics.track(.revealAction(action: "capture_another"))
+                                       vm.reset()
+                                   }, onDone: {
+                                       AppServices.analytics.track(.revealAction(action: "done"))
+                                       dismiss()
+                                   })
                         .transition(.opacity)
                 }
             }
@@ -136,11 +143,19 @@ struct CaptureView: View {
             switch vm.phase {
             case .aiming: aimingControls.transition(phaseTransition)
             case .processing: processingHUD.transition(phaseTransition)
-            case .result: resultPanel.transition(phaseTransition)
+            case .result:
+                // Invio in verifica (foto + Gemini, qualche secondo): la forma del pannello che arriva.
+                if vm.isSubmittingReview {
+                    submittedSkeleton.transition(phaseTransition)
+                } else {
+                    resultPanel.transition(phaseTransition)
+                }
             case .saved: EmptyView()   // lo schermo intero è CardRevealView
+            case .submitted: submittedPanel.transition(phaseTransition)
             }
         }
         .animation(Self.phaseSpring, value: vm.phase)
+        .animation(Self.phaseSpring, value: vm.isSubmittingReview)
     }
 
     /// Haptic al cambio di fase: avviso se poco sicuri, selezione quando arrivano i risultati.
@@ -150,6 +165,8 @@ struct CaptureView: View {
             return vm.isLowConfidence ? .warning : .selection
         case .saved:
             return nil   // l'unica vibrazione del reveal è all'atterraggio (CardRevealView)
+        case .submitted:
+            return .success
         case .aiming, .processing:
             return nil
         }
@@ -268,7 +285,10 @@ struct CaptureView: View {
         HStack {
             Text("Cattura").eyebrow(CSColor.accent)
             Spacer()
-            Button { dismiss() } label: {
+            Button {
+                vm.abandon(manualPickerShown: showModelPicker)
+                dismiss()
+            } label: {
                 Image(systemName: "xmark")
                     .font(CSFont.title(17))
                     .foregroundStyle(CSColor.ink)
@@ -431,10 +451,8 @@ struct CaptureView: View {
                     ForEach(vm.candidates) { candidate in
                         candidateRow(candidate)
                     }
-                    if vm.isLowConfidence {
-                        SurfaceDivider()
-                        noneOfThemRow
-                    }
+                    SurfaceDivider()
+                    noneOfThemRow
                     Text("L'anno è una stima e può essere corretto in seguito.")
                         .font(CSFont.caption(11)).foregroundStyle(CSColor.inkSecondary)
                         .padding(.top, CSSpace.xxs)
@@ -449,7 +467,7 @@ struct CaptureView: View {
             .opacity(vm.selected == nil || vm.isSaving ? 0.4 : 1)
             .accessibilityHint(selectionHint)
 
-            GhostButton(title: "Riprova", icon: "arrow.triangle.2.circlepath") { vm.reset() }
+            GhostButton(title: "Riprova", icon: "arrow.triangle.2.circlepath") { vm.retake() }
         }
     }
 
@@ -499,9 +517,12 @@ struct CaptureView: View {
         .accessibilityValue("\(candidate.confidencePercent) percento")
     }
 
-    /// Bassa confidenza: via d'uscita se nessun candidato è quello giusto.
+    /// Nessun candidato giusto: si sceglie il modello a mano e la foto va in verifica.
     private var noneOfThemRow: some View {
-        Button { vm.reset() } label: {
+        Button {
+            vm.noneOfTheseTapped()
+            showModelPicker = true
+        } label: {
             HStack(spacing: CSSpace.md) {
                 Image(systemName: "xmark.circle")
                     .foregroundStyle(CSColor.inkSecondary)
@@ -513,7 +534,57 @@ struct CaptureView: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .accessibilityHint("Torna al mirino")
+        .disabled(vm.isSaving)
+        .accessibilityHint("Cerca il modello nel catalogo e invia la foto in verifica")
+        .sheet(isPresented: $showModelPicker) {
+            ManualModelPicker(engineRanking: vm.engineRanking) { make, model, catalogId, year in
+                Task { await vm.submitForReview(make: make, model: model, catalogModelId: catalogId, year: year) }
+            }
+        }
+    }
+
+    // MARK: Submitted — foto in verifica
+
+    private var submittedPanel: some View {
+        VStack(spacing: CSSpace.md) {
+            Surface(.group) {
+                VStack(alignment: .leading, spacing: CSSpace.sm) {
+                    Text(vm.submittedReview?.status == .approved ? "Verificata" : "In verifica")
+                        .eyebrow(CSColor.accent)
+                        .accessibilityAddTraits(.isHeader)
+                    Text(vm.submittedReview?.title ?? "")
+                        .font(CSFont.title(20)).foregroundStyle(CSColor.ink)
+                    Text(submittedMessage)
+                        .font(CSFont.body(15)).foregroundStyle(CSColor.inkSecondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            PrimaryButton(title: "Fatto", icon: "checkmark", haptic: false) { dismiss() }
+            GhostButton(title: "Scatta un'altra foto", icon: "camera") { vm.reset() }
+        }
+    }
+
+    private var submittedSkeleton: some View {
+        Surface(.group) {
+            VStack(alignment: .leading, spacing: CSSpace.sm) {
+                SkeletonLine(width: 72)
+                SkeletonLine(width: 180, height: 18)
+                SkeletonLine()
+                SkeletonLine(width: 220)
+            }
+        }
+        .skeletonLoading()
+        .accessibilityElement()
+        .accessibilityLabel("Invio in verifica")
+    }
+
+    private var submittedMessage: LocalizedStringKey {
+        switch vm.submittedReview?.status {
+        case .approved: "Confermata: la carta arriva nella tua collezione tra un attimo."
+        case .rejected: "La verifica non ha riconosciuto questo modello nella foto: nessuna carta."
+        default: "Riceverai la carta e i punti quando la verifica conferma il modello. Trovi lo stato nella cronologia."
+        }
     }
 }
 

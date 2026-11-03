@@ -30,6 +30,20 @@ extension AnalyticsEvent {
         case .cardSaved: "card_saved"
         case .cardViewed: "card_viewed"
         case .collectionFiltered: "collection_filtered"
+        case .modelDetailOpened: "model_detail_opened"
+        case .mapPinTapped: "map_pin_tapped"
+        case .recognitionCompleted: "recognition_completed"
+        case .candidateSelected: "candidate_selected"
+        case .noneOfTheseTapped: "none_of_these_tapped"
+        case .manualPickerOpened: "manual_picker_opened"
+        case .manualModelSelected: "manual_model_selected"
+        case .manualConfirm: "manual_confirm"
+        case .reviewSubmitted: "review_submitted"
+        case .reviewResolved: "review_resolved"
+        case .captureAbandoned: "capture_abandoned"
+        case .captureRetried: "capture_retried"
+        case .revealViewed: "reveal_viewed"
+        case .revealAction: "reveal_action"
         case .challengeClaimed: "challenge_claimed"
         case .levelUp: "level_up"
         case .realNameUpdated: "real_name_updated"
@@ -41,7 +55,7 @@ extension AnalyticsEvent {
     var properties: [String: AnalyticsValue] {
         switch self {
         case .onboardingCompleted, .profileSetupCompleted, .signedOut, .accountDeleted,
-             .profileOpened, .settingsOpened, .analyticsDisabled:
+             .profileOpened, .settingsOpened, .analyticsDisabled, .manualPickerOpened:
             [:]
         case .appOpened(let kind): ["kind": .string(kind.rawValue)]
         case .onboardingStepViewed(let step): ["step": .int(step)]
@@ -67,8 +81,38 @@ extension AnalyticsEvent {
         case .cardSaved(let rarity, let make, let isFirstCard, let isNewMake, let xpGained):
             ["rarity": .string(rarity), "make": .string(make), "is_first_card": .bool(isFirstCard),
              "is_new_make": .bool(isNewMake), "xp_gained": .int(xpGained)]
-        case .cardViewed(let rarity): ["rarity": .string(rarity)]
+        case .cardViewed(let rarity, let source): ["rarity": .string(rarity), "source": .string(source)]
         case .collectionFiltered(let filter): ["filter": .string(filter)]
+        case .modelDetailOpened(let make, let isFound, let versionsCount):
+            ["make": .string(make), "is_found": .bool(isFound), "versions_count": .int(versionsCount)]
+        case .mapPinTapped(let clusterSize): ["cluster_size": .int(clusterSize)]
+        case .recognitionCompleted(let engine, let source, let top1, let level, let margin, let topMake,
+                                   let color, let isLow, let candidates):
+            ["engine": .string(engine), "source": .string(source), "top1_confidence": .int(top1),
+             "confidence_level": .string(level), "margin": .int(margin), "top_make": .string(topMake),
+             "color": .string(color ?? "unknown"), "is_low_confidence": .bool(isLow), "candidates": .int(candidates)]
+        case .candidateSelected(let rank, let wasPreselected, let changed, let chosen, let top1, let sameMake):
+            ["rank": .int(rank), "was_preselected": .bool(wasPreselected), "changed_selection": .bool(changed),
+             "chosen_confidence": .int(chosen), "top1_confidence": .int(top1), "same_make_as_top1": .bool(sameMake)]
+        case .noneOfTheseTapped(let top1, let shown):
+            ["top1_confidence": .int(top1), "candidates_shown": .int(shown)]
+        case .manualModelSelected(let make, let rank, let queryLength, let searches, let results, let ms):
+            ["make": .string(make), "rank_in_engine": .int(rank ?? 0), "in_engine_top50": .bool(rank != nil),
+             "query_length": .int(queryLength), "query_edits": .int(searches), "results_count": .int(results),
+             "time_to_pick_ms": .int(ms)]
+        case .manualConfirm(let confirmed): ["confirmed": .bool(confirmed)]
+        case .reviewSubmitted(let make, let rarity, let top1, let status):
+            ["make": .string(make), "rarity": .string(rarity), "top1_confidence": .int(top1),
+             "initial_status": .string(status)]
+        case .reviewResolved(let status, let resolvedBy, let hours):
+            ["status": .string(status), "resolved_by": .string(resolvedBy ?? "unknown"),
+             "hours_to_resolution": .int(hours)]
+        case .captureAbandoned(let phase): ["phase": .string(phase)]
+        case .captureRetried(let reason): ["reason": .string(reason)]
+        case .revealViewed(let rarity, let skipped, let watchedMs, let isRepeat, let copyNumber, let isNewMake):
+            ["rarity": .string(rarity), "skipped": .bool(skipped), "watched_ms": .int(watchedMs),
+             "is_repeat": .bool(isRepeat), "copy_number": .int(copyNumber), "is_new_make": .bool(isNewMake)]
+        case .revealAction(let action): ["action": .string(action)]
         case .challengeClaimed(let id, let reward): ["id": .string(id), "reward": .int(reward)]
         case .levelUp(let level): ["level": .int(level)]
         case .realNameUpdated(let origin): ["origin": .string(origin)]
@@ -139,6 +183,9 @@ final class MixpanelAnalytics: AnalyticsService {
             "build": info?["CFBundleVersion"] as? String ?? "unknown",
             "app_language": Locale.app.language.languageCode?.identifier ?? "it",
             "environment": environment,
+            // Motore e versione del riconoscimento: per confrontare la precisione fra versioni.
+            "recognition_engine": AppConfig.recognitionEngine.rawValue,
+            "recognition_version": OnDeviceRecognitionService.encoderVersion,
         ])
     }
 
@@ -214,9 +261,16 @@ final class MixpanelAnalytics: AnalyticsService {
             "app_language": Locale.app.language.languageCode?.identifier ?? "it",
         ]
         if let method = snapshot.signupMethod { props["signup_method"] = method }
+        props["captures_count"] = snapshot.capturesCount
+        props["manual_corrections_count"] = snapshot.manualCorrections
+        props["reviews_approved_count"] = snapshot.reviewsApproved
+        props["reviews_rejected_count"] = snapshot.reviewsRejected
+        if let rate = snapshot.top1AcceptRate { props["top1_accept_rate"] = rate }
+        if let make = snapshot.favoriteMake { props["favorite_make"] = make }
         mixpanel.people.set(properties: props)
-        if let first = snapshot.firstCaptureAt {
-            mixpanel.people.setOnce(properties: ["first_capture_at": first])
-        }
+        var once: [String: MixpanelType] = [:]
+        if let first = snapshot.firstCaptureAt { once["first_capture_at"] = first }
+        if let result = snapshot.firstCaptureResult { once["first_capture_result"] = result }
+        if !once.isEmpty { mixpanel.people.setOnce(properties: once) }
     }
 }

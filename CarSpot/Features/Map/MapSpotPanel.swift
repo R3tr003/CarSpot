@@ -36,7 +36,7 @@ struct MapSpotPanel: View {
                 .toolbarVisibility(.hidden, for: .navigationBar)
                 .navigationDestination(for: UUID.self) { id in
                     if let card = cards.first(where: { $0.id == id }) {
-                        CardDetailView(card: card.asSpotCard(failedPhotos: sync?.failedPhotos ?? []))
+                        CardDetailView(card: card.asSpotCard(failedPhotos: sync?.failedPhotos ?? []), source: "map")
                     }
                 }
         }

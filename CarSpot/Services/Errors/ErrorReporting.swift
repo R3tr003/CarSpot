@@ -139,6 +139,7 @@ struct ErrorSummary: Sendable, Equatable {
             type = "RecognitionError"
             switch e {
             case .noMatch: code = "noMatch"
+            case .modelUnavailable: code = "modelUnavailable"
             case .network: code = "network"
             case .unauthorized: code = "unauthorized"
             case .rateLimited: code = "rateLimited"

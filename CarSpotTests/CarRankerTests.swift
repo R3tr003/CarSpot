@@ -47,6 +47,19 @@ struct CarRankerTests {
         #expect(result.first?.yearEstimate == nil)
     }
 
+    @Test func coloreDallaFoto() throws {
+        let labels = """
+        {"dim":2,"logitScale":10,"popularityWeight":0,"colors":["Rosso","Blu"],"models":[
+         {"id":"x","make":"X","model":"Y","family":0,"popularity":1,"yearStart":null,"yearEnd":null}]}
+        """
+        let data: ([Float16]) -> Data = { rows in rows.withUnsafeBufferPointer { Data(buffer: $0) } }
+        let r = try CarRanker(labels: Data(labels.utf8), vectors: data([1, 0]), colors: data([1, 0, 0, 1]))
+        #expect(r.rank(embedding: [0.2, 0.9]).first?.colorName == "Blu")
+        // Senza file dei colori: nessun colore inventato.
+        let plain = try CarRanker(labels: Data(labels.utf8), vectors: data([1, 0]))
+        #expect(plain.rank(embedding: [0.2, 0.9]).first?.colorName == nil)
+    }
+
     @Test func fileDelBundleAllineati() throws {
         let bundle = Bundle(for: BundleToken.self)
         let labels = try #require(bundle.url(forResource: "car-labels", withExtension: "json")

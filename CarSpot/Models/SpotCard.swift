@@ -8,6 +8,12 @@ struct SpotCard: Identifiable, Hashable {
     var year: Int
     var rarity: Rarity
     var colorName: String
+
+    /// Il colore è salvato come chiave italiana ("Rosso"): si traduce quando si mostra.
+    /// I nomi delle carte vecchie senza traduzione restano come sono.
+    var localizedColor: String {
+        colorName.isEmpty ? "" : Bundle.main.localizedString(forKey: colorName, value: nil, table: nil)
+    }
     /// SF Symbol used when no (anonymized) photo is available yet.
     var symbol: String
 

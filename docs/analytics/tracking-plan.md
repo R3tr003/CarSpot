@@ -18,8 +18,9 @@ esistenti non si rinominano mai** (i dati storici devono restare confrontabili).
 - **Mai** email, nome, cognome, username, telefono, foto, targhe, coordinate, città/zona,
   testo libero, messaggi d'errore.
 - Proprietà solo: valori enumerati, numeri, booleani, dati non personali dell'auto
-  (`make` = marca, `rarity`). Mai modello + anno + zona insieme (e il modello non viene mai
-  inviato).
+  (`make` = marca, `rarity`, `color`). Mai modello + anno + zona insieme (e il modello non viene
+  mai inviato a Mixpanel: i modelli del riconoscimento stanno solo in `recognition_feedback`
+  su Supabase, senza zona; decisione utente 2026-11-03).
 - `has_real_name` è un booleano: il nome non lascia mai l'app verso Mixpanel.
 - Spegnere le statistiche invia prima `analytics_disabled`, svuota la coda (`flush`) e poi
   fa `optOutTracking`, che cancella ciò che non è partito.
@@ -35,6 +36,8 @@ Sono su **ogni** evento.
 | `build` | es. `42` | `CFBundleVersion` |
 | `app_language` | `it` \| `en` | lingua in cui gira l'app (`Locale.app`), non quella del telefono |
 | `environment` | `development` \| `production` | `#if DEBUG`: filtrare `production` nei report |
+| `recognition_engine` | `on_device` \| `mock` \| `remote` | `AppConfig.recognitionEngine`; `mock` in produzione = encoder mancante |
+| `recognition_version` | es. `siglip2b-pal8` | `OnDeviceRecognitionService.encoderVersion`: cambiarlo quando si rigenera l'encoder |
 
 ## Proprietà del profilo utente (People)
 
@@ -54,6 +57,12 @@ al ritorno in primo piano (`RootGate`), dopo il cambio del nome reale.
 | `app_language` | `it` \| `en` | come super property |
 | `signup_method` | `apple` \| `google` \| `email` \| `phone` | solo per chi si registra con questa versione (`is_new_user == true`); salvato in UserDefaults e azzerato al logout |
 | `first_capture_at` | data | `setOnce`: data della prima carta |
+| `captures_count` | int | catture con una scelta (candidato o ricerca a mano), `RecognitionStats` (sul dispositivo, azzerato al logout) |
+| `top1_accept_rate` | int 0…100 | % di catture in cui il primo suggerimento era giusto |
+| `manual_corrections_count` | int | modelli cercati a mano ("Nessuna di queste") |
+| `reviews_approved_count`, `reviews_rejected_count` | int | verifiche chiuse |
+| `favorite_make` | marca | la marca più catturata in collezione |
+| `first_capture_result` | `top1` \| `top3` \| `manual` | `setOnce`: com'è andata la prima cattura |
 
 ## Eventi
 
@@ -111,7 +120,29 @@ se concesso.
 | `capture_started` | Parte la pipeline su una foto | `source`: `camera` \| `library` \| `auto` (`auto` = solo debug `-autoCapture`) | `Features/Capture/CaptureViewModel.swift` : `runPipeline(data:source:)` |
 | `capture_completed` | Esito della pipeline (anche per un riconoscimento ripetuto con "Riprova"). L'annullamento non si traccia | `outcome`: `success` \| `no_vehicle` \| `unreadable` \| `recognition_failed` \| `offline` \| `error`; `source`: `camera` \| `library`; `duration_ms`: int; `candidates`: int (0 se non success) | `CaptureViewModel.swift` : `finish(_:candidates:)` (mappatura in `outcome(for:)`) |
 | `card_saved` | Carta salvata in collezione | `rarity`: `comune` \| `rara` \| `epica` \| `leggendaria`; `make`: marca; `is_first_card`: bool; `is_new_make`: bool (prima volta per quella marca, confronto esatto sul testo); `xp_gained`: int (premio della rarità) | `CaptureViewModel.swift` : `persist(into:)` |
-| `card_viewed` | Si apre il dettaglio di una carta | `rarity` (come sopra) | `Features/Collection/CardDetailView.swift` : `onAppear` |
+| `card_viewed` | Si apre il dettaglio di una carta | `rarity` (come sopra); `source`: `collection` \| `history` \| `map` \| `model_detail` (dal 2026-11-03) | `Features/Collection/CardDetailView.swift` : `onAppear` |
+| `model_detail_opened` | Si apre la scheda di un modello dell'album (una volta per apertura) | `make`; `is_found`: bool; `versions_count`: int | `Features/Collection/ModelDetailView.swift` : `refresh()` |
+| `map_pin_tapped` | Tocco su un segnaposto (o un gruppo) della mappa | `cluster_size`: int | `Features/Root/RootShellView.swift` : `onSelectionChange` |
+| `reveal_viewed` | Il reveal della carta si chiude | `rarity`; `skipped`: bool (toccato per saltare l'animazione); `watched_ms`: int; `is_repeat`, `is_new_make`: bool; `copy_number`: int | `Features/Capture/CardRevealView.swift` : `onDisappear` |
+| `reveal_action` | Bottone del reveal | `action`: `capture_another` \| `done` | `Features/Capture/CaptureView.swift` : `CardRevealView(onAnother:onDone:)` |
+
+### Riconoscimento e scelta del modello
+
+Confidenze sempre in percentuale intera (0…100). Il modello riconosciuto non va mai a Mixpanel,
+solo la marca. Stesse catture, con i modelli, in `recognition_feedback` (sotto).
+
+| Evento | Quando parte | Proprietà | File : funzione |
+|---|---|---|---|
+| `recognition_completed` | Il motore restituisce i candidati | `engine`: `on_device` \| `mock` \| `remote`; `source`: `camera` \| `library`; `top1_confidence`; `confidence_level`: `high` \| `medium` \| `low`; `margin`: distacco fra 1° e 2°; `top_make`; `color` (chiave italiana, es. `Rosso`, o `unknown`); `is_low_confidence`: bool (sotto 50: nessuna preselezione); `candidates`: int | `CaptureViewModel.swift` : `reportRecognition(_:)` |
+| `candidate_selected` | Carta salvata da un candidato | `rank`: 1…3; `was_preselected`: bool; `changed_selection`: bool (c'era una preselezione e ne ha scelto un altro); `chosen_confidence`; `top1_confidence`; `same_make_as_top1`: bool | `CaptureViewModel.swift` : `reportChoice(_:)` |
+| `none_of_these_tapped` | "Nessuna di queste" | `top1_confidence`; `candidates_shown`: int | `CaptureViewModel.swift` : `noneOfTheseTapped()` |
+| `manual_picker_opened` | Si apre la ricerca manuale (subito dopo il precedente) | — | idem |
+| `manual_model_selected` | Si tocca un modello nella ricerca | `make`; `rank_in_engine`: posto della sua famiglia nella classifica del motore (0 = oltre i primi 50); `in_engine_top50`: bool; `query_length`; `query_edits` (modifiche al testo); `results_count`; `time_to_pick_ms` | `Features/Capture/ManualModelPicker.swift` : `onChange(of: pending)` |
+| `manual_confirm` | Risposta al doppio controllo | `confirmed`: bool | `ManualModelPicker.swift` : alert |
+| `review_submitted` | Foto inviata in verifica | `make`; `rarity`; `top1_confidence`; `initial_status`: `pending` \| `approved` \| `rejected` \| `needs_review` (risposta immediata di Gemini) | `CaptureViewModel.swift` : `reportManualChoice(_:catalogModelId:)` |
+| `review_resolved` | La cronologia vede una verifica chiusa (una volta per verifica) | `status`: `approved` \| `rejected`; `resolved_by`: `ai` \| `human` \| `unknown`; `hours_to_resolution`: int | `Features/Capture/PendingReviewsSection.swift` : `reportResolutions(_:)` |
+| `capture_abandoned` | Si chiude la cattura a metà (X) | `phase`: `processing` \| `result` \| `manual` | `CaptureViewModel.swift` : `abandon(manualPickerShown:)` |
+| `capture_retried` | "Riprova" | `reason`: `retake` (rifà la foto dai risultati) \| `recognize` \| `anonymize` \| `save` (banner d'errore) | `CaptureViewModel.swift` : `retake()`, `retry(into:)` |
 | `collection_filtered` | Cambia il filtro per rarità | `filter`: `all` \| `comune` \| `rara` \| `epica` \| `leggendaria` | `Features/Collection/CollectionView.swift` : `body` (`onChange(of: filter)`) |
 
 ### Gioco
@@ -124,6 +155,52 @@ se concesso.
 **Non implementato: `streak_updated`.** Nel codice non c'è nessuna logica che aggiorni la
 serie (`PlayerProfile.streak` resta 1; `lastActiveDay` non viene mai letto). Quando verrà
 scritta, aggiungere l'evento `streak_updated {days}` dove cambia.
+
+## Supabase: `recognition_feedback` (migration 0014)
+
+Una riga per cattura con risultati visti, **solo con consenso statistiche**, utente loggato e
+motore reale (mai il mock): `engine`, `engine_version`, `source`, `outcome` (`top1` \| `top3`
+\| `manual` \| `none` = riprova o chiusura senza scelta), i 3 candidati (id catalogo +
+confidenza), `chosen_model_id`, `chosen_rank` (posto della famiglia, 1…50), `top1_confidence`,
+`margin`, `color`, `embedding` (pgvector 768, ricavato dalla foto **già anonimizzata**; mai la
+foto, la zona o le coordinate). Il client può solo inserire, mai leggere. Codice:
+`Services/Recognition/RecognitionFeedback.swift`. Usi: precisione reale per modello, coppie di
+errori (catalogo da pulire), prototipi per migliorare il motore.
+
+`card_reviews` (0013 + 0014): `ai_latency_ms`, `ai_model`, `resolved_by` (`ai` \| `human`, il
+trigger scrive `human` per le decisioni senza), `reviewed_at`.
+
+## Sentry (riconoscimento e verifica)
+
+| Metrica / span | Tipo | Attributi |
+|---|---|---|
+| `recognition.load_ms`, `preprocess_ms`, `encode_ms`, `rank_ms` | distribuzione (ms) | `thermal`, `low_power`, `cold` |
+| `recognition.confidence`, `recognition.margin` | distribuzione | `engine`, `source` |
+| `recognition.engine`, `recognition.low_confidence` | conteggio | `engine`, `source` |
+| `recognition.color` | conteggio | `color` |
+| `recognition.choice` | conteggio | `rank`, `engine` |
+| `recognition.none_of_these`, `capture.abandoned` | conteggio | `phase` |
+| log `recognition running on mock in production` | log error | solo build release |
+| errore `RecognitionError.modelUnavailable` | errore | encoder/vettori mancanti o incoerenti |
+| `review.upload`, `review.verify` | span | — |
+| `review.photo_kb` | distribuzione | — |
+| `review.verify_status`, `review.submitted`, `review.resolved` | conteggio | `code` / `status` / `resolved_by` |
+| `startup.locked_ms` | distribuzione (ms) | pannello bloccato all'avvio in attesa del profilo |
+
+## Dashboard e viste
+
+- **Sentry** — "CarSpot · Riconoscimento" (22 widget: motore, precisione, tempi Core ML,
+  termica, colori, abbandoni, verifica). Si crea/aggiorna con
+  `SENTRY_AUTH_TOKEN="$(pbpaste)" python3 tools/sentry/recognition_dashboard.py` (token
+  personale org:read + org:write negli appunti; idempotente).
+- **Supabase** — viste nello schema `analytics` (migration 0015, solo SQL editor, nessun accesso
+  dai client): `recognition_daily`, `recognition_by_model`, `recognition_confusions`,
+  `recognition_calibration`, `review_daily`, `review_agreement`, `review_queue` (coda di
+  revisione a mano; si decide con `update public.card_reviews set status = 'approved' …`).
+- **Mixpanel** — il piano gratuito ha un tetto di **5 report salvati**, già usati dalla
+  dashboard "CarSpot · Crescita": la dashboard "Riconoscimento e cattura" (19 report, funnel e
+  retention sopra) non si può salvare finché non si libera spazio o si passa a un piano a
+  pagamento. Le definizioni dei report sono i funnel e le metriche di questo documento.
 
 ## Funnel consigliati
 
@@ -139,6 +216,12 @@ scritta, aggiungere l'evento `streak_updated {days}` dove cambia.
    confermano il riconoscimento).
 5. **Prima carta**: `card_saved` con `is_first_card = true`: tempo dal primo `app_opened`.
 6. **Engagement collezione**: `card_saved` → `card_viewed` → `collection_filtered`.
+7. **Riconoscimento**: `capture_started` → `recognition_completed` → `candidate_selected`
+   oppure `none_of_these_tapped`; breakdown per `engine`, `source`, `confidence_level`.
+8. **Scelta manuale**: `none_of_these_tapped` → `manual_model_selected` → `manual_confirm`
+   (`confirmed = true`) → `review_submitted` → `review_resolved` (`approved`).
+9. **Abbandoni della cattura**: `capture_started` → `capture_abandoned` per `phase`.
+10. **Reveal**: `reveal_viewed` (`skipped`, `watched_ms`) → `reveal_action` per `action`.
 
 ## Retention e metriche
 
@@ -155,6 +238,13 @@ scritta, aggiungere l'evento `streak_updated {days}` dove cambia.
   tempo.
 - **Qualità riconoscimento (prodotto)**: quota di `capture_completed` con `outcome` diverso da
   `success`, per `source`. (Latenza e errori tecnici: Sentry.)
+- **Precisione reale**: `candidate_selected` con `rank = 1` / (`candidate_selected` +
+  `none_of_these_tapped`); per `top_make` dove è debole; per `recognition_version` fra versioni.
+- **Calibrazione**: per fascia di `top1_confidence`, quota di `rank = 1`. Dice se la soglia 50
+  della preselezione è giusta.
+- **Quanto ci va vicino il motore**: distribuzione di `rank_in_engine` in `manual_model_selected`.
+- **Retention per prima cattura**: coorti per `first_capture_result` (profilo) → ritorno
+  `app_opened` a 1/7 giorni.
 
 ## Coorti consigliate
 

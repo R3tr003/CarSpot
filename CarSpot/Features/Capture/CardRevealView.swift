@@ -44,6 +44,8 @@ struct CardRevealView: View {
     @State private var pitchBase: Double?
     /// Altezza reale di nota + ricompensa + bottoni (misurata): la carta prende lo spazio che resta.
     @State private var bottomHeight: CGFloat = 230
+    /// Per le statistiche: quanto resta a schermo il reveal e se viene saltato.
+    @State private var shownAt = Date.now
 
     init(card: SpotCard, photo: UIImage?, info: RevealInfo,
          onAnother: @escaping () -> Void, onDone: @escaping () -> Void) {
@@ -100,7 +102,7 @@ struct CardRevealView: View {
                 }
                 .padding(.horizontal, CSSpace.lg)
                 .padding(.bottom, m.bottomPad)
-                .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { bottomHeight = $0 }
+                .onGeometryChange(for: CGFloat.self) { $0.size.height.rounded(.up) } action: { bottomHeight = $0 }
                 .frame(maxHeight: .infinity, alignment: .bottom)
 
                 if let photo, flyVisible {
@@ -119,11 +121,15 @@ struct CardRevealView: View {
         .task(id: skipped) {
             if skipped || voiceOver { finish() } else { await play() }
         }
-        .onChange(of: motion.roll) { _, _ in applyGyro() }
-        .onChange(of: motion.pitch) { _, _ in applyGyro() }
+        // Un solo handler: roll e pitch cambiano insieme a ogni campione (60 Hz).
+        .onChange(of: [motion.roll, motion.pitch]) { _, _ in applyGyro() }
         .onDisappear {
             tilt.stop()
             motion.stop()
+            AppServices.analytics.track(.revealViewed(
+                rarity: String(describing: card.rarity), skipped: skipped,
+                watchedMs: Int(Date.now.timeIntervalSince(shownAt) * 1000), isRepeat: info.isRepeat,
+                copyNumber: info.copyNumber, isNewMake: info.isNewMake))
         }
     }
 

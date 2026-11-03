@@ -36,7 +36,6 @@ struct CaptureHistoryView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(SyncService.self) private var sync: SyncService?
     @Query(sort: \StoredCard.capturedAt, order: .reverse) private var stored: [StoredCard]
-    @Namespace private var zoomNamespace
 
     /// Righe da evidenziare dopo la chiusura della fotocamera e intensità del velo (1 → 0).
     @State private var cameraOpenedAt: Date?
@@ -50,6 +49,7 @@ struct CaptureHistoryView: View {
                 VStack(alignment: .leading, spacing: CSSpace.md) {
                     SheetHeader(title: "Cattura")
                     PrimaryButton(title: "Scatta una foto", icon: "camera.fill", action: onShoot)
+                    PendingReviewsSection(refreshToken: isCameraPresented)
                     if stored.isEmpty {
                         if sync?.isRestoring == true { historySkeleton } else { emptyState }
                     } else {
@@ -125,11 +125,10 @@ struct CaptureHistoryView: View {
                     ForEach(Array(day.cards.enumerated()), id: \.element.id) { index, card in
                         if index > 0 { SurfaceDivider(inset: Metrics.dividerInset) }
                         NavigationLink {
-                            CardDetailView(card: card.asSpotCard(failedPhotos: sync?.failedPhotos ?? []))
-                                .navigationTransition(.zoom(sourceID: card.id, in: zoomNamespace))
+                            // Push normale: lo zoom dentro il pannello lascia la mappa sbiadita.
+                            CardDetailView(card: card.asSpotCard(failedPhotos: sync?.failedPhotos ?? []), source: "history")
                         } label: {
                             HistoryRow(card: card, ordinal: ordinals[card.id],
-                                       namespace: zoomNamespace,
                                        freshness: freshIDs.contains(card.id) ? freshStrength : 0)
                         }
                         .buttonStyle(HistoryRowStyle())
@@ -227,7 +226,6 @@ private struct HistoryRow: View {
     let card: StoredCard
     /// Posizione tra le copie del modello; `nil` per le ripetizioni.
     let ordinal: Int?
-    let namespace: Namespace.ID
     /// Intensità (0…1) del velo "appena catturata".
     let freshness: Double
 
@@ -237,7 +235,6 @@ private struct HistoryRow: View {
         HStack(spacing: Metrics.rowSpacing) {
             HistoryThumbnail(photo: card.photo, color: card.rarity.color,
                              isLoading: card.isPhotoPending && !(sync?.failedPhotos.contains(card.id) ?? false))
-                .matchedTransitionSource(id: card.id, in: namespace)
                 // Foto ripristinata dal cloud: si scarica solo quando la riga appare.
                 .task(id: card.id) { await sync?.loadPhotoIfNeeded(cardId: card.id) }
 

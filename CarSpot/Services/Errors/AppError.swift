@@ -125,7 +125,7 @@ private extension RecognitionError {
     var appError: AppError {
         switch self {
         case .noMatch: .noVehicleFound
-        case .network: .recognitionFailed
+        case .network, .modelUnavailable: .recognitionFailed
         case .unauthorized: .recognitionSessionExpired
         case .rateLimited: .recognitionLimitReached
         }
