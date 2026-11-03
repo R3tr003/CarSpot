@@ -216,6 +216,29 @@ COLORS = {
 COLOR_TEMPLATES = ["a photo of a {c} car.", "a {c} car parked on the street.", "a {c} colored vehicle."]
 
 
+# Controllo "c'è un'auto?": softmax fra frasi con auto (prime GATE_POS) e senza. Misurato il
+# 2026-11-03 su 355 foto con auto (Commons, peggiorate, Stanford, utente) e 30 senza (Commons):
+# p(auto) minimo 0,62 con auto, massimo 0,002 senza. Soglia 0,3: nessun errore su queste foto.
+GATE_POS = ["a photo of a car.", "a photo of a car parked on the street.", "a photo of a sports car.",
+            "a photo of a car driving on the road.", "a close-up photo of part of a car."]
+GATE_NEG = ["a photo of a room.", "a photo of a person.", "a photo of people.", "a photo of food.",
+            "a photo of an animal.", "a photo of a landscape.", "a photo of a building.",
+            "a photo of a desk with objects.", "a photo of a motorcycle.", "a photo of a bicycle.",
+            "a photo of a bus.", "a photo of a phone.", "a blurry photo.", "a photo of a table.",
+            "a photo of a cup.", "a photo of a street with no cars."]
+GATE_THRESHOLD = 0.3
+
+
+@torch.no_grad()
+def gate_embeddings() -> np.ndarray:
+    model, proc = load_model("base")
+    inp = proc(text=[t.lower() for t in GATE_POS + GATE_NEG], padding="max_length",
+               max_length=64, truncation=True, return_tensors="pt").to(model.device)
+    f = model.get_text_features(**inp)
+    f = f if isinstance(f, torch.Tensor) else f.pooler_output
+    return (f / f.norm(dim=-1, keepdim=True)).cpu().numpy()
+
+
 @torch.no_grad()
 def color_embeddings() -> np.ndarray:
     model, proc = load_model("base")
@@ -242,10 +265,12 @@ def export_app(_args) -> None:
     shutil.rmtree(APP / ENCODER.name, ignore_errors=True)
     shutil.copytree(ENCODER, APP / ENCODER.name)
     color_embeddings().astype(np.float16).tofile(APP / "car-colors.f16")
+    gate_embeddings().astype(np.float16).tofile(APP / "car-gate.f16")
     fam = families(models)
     labels = {
         "catalogVersion": meta["catalogVersion"], "dim": meta["dim"], "logitScale": meta["logitScale"],
         "popularityWeight": APP_BETA, "colors": list(COLORS),
+        "gate": {"count": len(GATE_POS) + len(GATE_NEG), "positives": len(GATE_POS), "threshold": GATE_THRESHOLD},
         "models": [{"id": m["id"], "make": makes[m["makeId"]]["name"], "model": m["name"],
                     "family": fam[i], "popularity": m["popularity"],
                     "yearStart": m["yearStart"], "yearEnd": m["yearEnd"]} for i, m in enumerate(models)],

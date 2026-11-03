@@ -143,8 +143,8 @@ solo la marca. Stesse catture, con i modelli, in `recognition_feedback` (sotto).
 | `manual_confirm` | Risposta al doppio controllo | `confirmed`: bool | `ManualModelPicker.swift` : alert |
 | `review_submitted` | Foto inviata in verifica | `make`; `rarity`; `top1_confidence`; `initial_status`: `pending` \| `approved` \| `rejected` \| `needs_review` (risposta immediata di Gemini) | `CaptureViewModel.swift` : `reportManualChoice(_:catalogModelId:)` |
 | `review_resolved` | La cronologia vede una verifica chiusa (una volta per verifica) | `status`: `approved` \| `rejected`; `resolved_by`: `ai` \| `human` \| `unknown`; `hours_to_resolution`: int | `Features/Capture/PendingReviewsSection.swift` : `reportResolutions(_:)` |
-| `capture_abandoned` | Si chiude la cattura a metà (X) | `phase`: `processing` \| `result` \| `manual` | `CaptureViewModel.swift` : `abandon(manualPickerShown:)` |
-| `capture_retried` | "Riprova" | `reason`: `retake` (rifà la foto dai risultati) \| `recognize` \| `anonymize` \| `save` (banner d'errore) | `CaptureViewModel.swift` : `retake()`, `retry(into:)` |
+| `capture_abandoned` | Si chiude la cattura a metà (X) | `phase`: `processing` \| `result` \| `manual` \| `no_car` | `CaptureViewModel.swift` : `abandon(manualPickerShown:)` |
+| `capture_retried` | "Riprova" | `reason`: `retake` (rifà la foto dai risultati) \| `no_car` (dal pannello "Nessuna auto") \| `recognize` \| `anonymize` \| `save` (banner d'errore) | `CaptureViewModel.swift` : `retake()`, `retry(into:)` |
 | `collection_filtered` | Cambia il filtro per rarità | `filter`: `all` \| `comune` \| `rara` \| `epica` \| `leggendaria` | `Features/Collection/CollectionView.swift` : `body` (`onChange(of: filter)`) |
 
 ### Gioco

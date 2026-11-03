@@ -60,6 +60,22 @@ struct CarRankerTests {
         #expect(plain.rank(embedding: [0.2, 0.9]).first?.colorName == nil)
     }
 
+    @Test func controlloAutoPresente() throws {
+        // 2 frasi: la prima "con auto", la seconda "senza".
+        let labels = """
+        {"dim":2,"logitScale":10,"popularityWeight":0,"gate":{"count":2,"positives":1,"threshold":0.3},"models":[
+         {"id":"x","make":"X","model":"Y","family":0,"popularity":1,"yearStart":null,"yearEnd":null}]}
+        """
+        let data: ([Float16]) -> Data = { rows in rows.withUnsafeBufferPointer { Data(buffer: $0) } }
+        let r = try CarRanker(labels: Data(labels.utf8), vectors: data([1, 0]), gate: data([1, 0, 0, 1]))
+        #expect(try #require(r.carProbability(embedding: [1, 0])) > 0.99)
+        #expect(try #require(r.carProbability(embedding: [0, 1])) < 0.01)
+        #expect(r.carThreshold == 0.3)
+        // Senza file: nessun controllo, le auto si propongono comunque.
+        let plain = try CarRanker(labels: Data(labels.utf8), vectors: data([1, 0]))
+        #expect(plain.carProbability(embedding: [0, 1]) == nil)
+    }
+
     @Test func fileDelBundleAllineati() throws {
         let bundle = Bundle(for: BundleToken.self)
         let labels = try #require(bundle.url(forResource: "car-labels", withExtension: "json")

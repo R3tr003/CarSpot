@@ -68,7 +68,8 @@ struct RevealInfo: Equatable, Sendable {
 final class CaptureViewModel {
 
     /// `submitted`: modello scelto a mano e foto inviata in verifica (nessuna carta per ora).
-    enum Phase: Equatable { case aiming, processing, result, saved, submitted }
+    /// `noCar`: nella foto non c'è un'auto: niente candidati da scegliere, solo "scatta di nuovo".
+    enum Phase: Equatable { case aiming, processing, result, noCar, saved, submitted }
 
     /// Cosa fa il bottone "Riprova" del banner d'errore.
     enum Retry: Equatable {
@@ -246,7 +247,7 @@ final class CaptureViewModel {
             let result = recognized.candidates
             guard !result.isEmpty else {
                 finish(.noVehicle)
-                fail(.noVehicleFound); return
+                showNoCar(); return
             }
             recognition = recognized
             candidates = result
@@ -262,6 +263,7 @@ final class CaptureViewModel {
             captureLog.error("Riconoscimento fallito: \(error.localizedDescription)")
             // Ripetere ha senso per rete/server; "nessuna auto" richiede un'altra foto.
             finish(Self.outcome(for: error))
+            if case RecognitionError.noMatch = error { showNoCar(); return }
             var retry = Retry.recognize
             if case RecognitionError.noMatch = error {
                 retry = .dismiss
@@ -433,10 +435,17 @@ final class CaptureViewModel {
         phase = .submitted
     }
 
+    /// Nessuna auto nella foto: pannello dedicato (resta finché l'utente non riscatta o chiude).
+    private func showNoCar() {
+        errorMessage = nil
+        phase = .noCar
+        AccessibilityNotification.Announcement(String(localized: "Nessuna auto in questa foto")).post()
+    }
+
     /// "Riprova" dai risultati: nessuna scelta, si rifà la foto.
     func retake() {
         if phase == .result { reportNoChoice() }
-        AppServices.analytics.track(.captureRetried(reason: "retake"))
+        AppServices.analytics.track(.captureRetried(reason: phase == .noCar ? "no_car" : "retake"))
         reset()
     }
 
@@ -445,6 +454,7 @@ final class CaptureViewModel {
         let where_: String
         switch phase {
         case .processing: where_ = "processing"
+        case .noCar: where_ = "no_car"
         case .result: where_ = manualPickerShown ? "manual" : "result"
         case .aiming, .saved, .submitted: return
         }
@@ -520,6 +530,9 @@ final class CaptureViewModel {
         let attrs: TelemetryAttributes = ["engine": .string(engine), "source": .string(captureSource.rawValue)]
         errors.metric(distribution: "recognition.confidence", value: top.confidence)
         errors.metric(distribution: "recognition.margin", value: r.margin, attributes: attrs)
+        if let p = r.carProbability {
+            errors.metric(distribution: "recognition.car_probability", value: p, attributes: attrs)
+        }
         errors.metric(count: "recognition.engine", attributes: attrs)
         errors.metric(count: "recognition.color", attributes: ["color": .string(top.colorName ?? "unknown")])
         if isLowConfidence { errors.metric(count: "recognition.low_confidence", attributes: attrs) }

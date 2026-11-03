@@ -38,6 +38,8 @@ struct RecognitionResult: Sendable {
     var embedding: [Float]?
     /// Tempi in ms dei passi on-device (`load` solo alla prima foto).
     var timings: [String: Double] = [:]
+    /// Probabilità che nella foto ci sia un'auto (controllo prima dei candidati); nil se non misurata.
+    var carProbability: Double?
 
     var top1Confidence: Double { candidates.first?.confidence ?? 0 }
     /// Distacco fra primo e secondo: quanto il motore era deciso.

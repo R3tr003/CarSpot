@@ -13,6 +13,56 @@
       },
       "shouldTranslate" : false
     },
+    "Inquadra un'auto vera, intera e di 3/4, poi scatta di nuovo." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Frame a real car, whole and at a 3/4 angle, then shoot again."
+          }
+        }
+      }
+    },
+    "Nessuna auto" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No car"
+          }
+        }
+      }
+    },
+    "Nessuna auto in questa foto" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No car in this photo"
+          }
+        }
+      }
+    },
+    "Non vediamo un'auto in questa foto" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "We can't see a car in this photo"
+          }
+        }
+      }
+    },
+    "Scatta di nuovo" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Shoot again"
+          }
+        }
+      }
+    },
     "· Altra versione" : {
       "localizations" : {
         "en" : {

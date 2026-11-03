@@ -44,6 +44,13 @@ actor OnDeviceRecognitionService: RecognitionService {
 
         t = .now
         let embedding = (0..<array.count).map { array[$0].floatValue }
+        // Prima di proporre auto: nella foto ce n'è una? (scrivania, persone, cibo… → no)
+        let carProbability = ranker.carProbability(embedding: embedding)
+        if let p = carProbability, p < ranker.carThreshold {
+            log.info("On-device: nessuna auto (p \(p))")
+            AppServices.errors.metric(count: "recognition.no_car")
+            throw RecognitionError.noMatch
+        }
         let ranked = ranker.rank(embedding: embedding, limit: Self.rankingDepth)
         timings["rank"] = Self.ms(since: t)
         guard !ranked.isEmpty else { throw RecognitionError.noMatch }
@@ -56,7 +63,7 @@ actor OnDeviceRecognitionService: RecognitionService {
             ranking: ranked.compactMap(\.catalogModelId),
             familyRank: ranker.familyRanks(of: ranked.compactMap(\.catalogModelId)),
             embedding: norm > 0 ? vDSP.divide(embedding, norm) : nil,
-            timings: timings)
+            timings: timings, carProbability: carProbability.map(Double.init))
     }
 
     private static func ms(since start: ContinuousClock.Instant) -> Double {
@@ -84,9 +91,11 @@ actor OnDeviceRecognitionService: RecognitionService {
         config.computeUnits = .all
         let model = try MLModel(contentsOf: modelURL, configuration: config)
         let colors = Bundle.main.url(forResource: "car-colors", withExtension: "f16").flatMap { try? Data(contentsOf: $0) }
+        let gate = Bundle.main.url(forResource: "car-gate", withExtension: "f16").flatMap { try? Data(contentsOf: $0) }
         let ranker: CarRanker
         do {
-            ranker = try CarRanker(labels: Data(contentsOf: labels), vectors: Data(contentsOf: vectors), colors: colors)
+            ranker = try CarRanker(labels: Data(contentsOf: labels), vectors: Data(contentsOf: vectors),
+                                   colors: colors, gate: gate)
         } catch {
             log.error("Vettori del catalogo non leggibili o non coerenti")
             throw RecognitionError.modelUnavailable
@@ -142,7 +151,16 @@ struct CarRanker: Sendable {
         let popularityWeight: Float
         /// Nomi dei colori (chiavi italiane del catalogo stringhe), stesso ordine di `car-colors.f16`.
         let colors: [String]?
+        /// Controllo "c'è un'auto?" (`car-gate.f16`): le prime `positives` frasi sono con auto.
+        let gate: Gate?
         let models: [Entry]
+    }
+
+    struct Gate: Decodable, Sendable {
+        let count: Int
+        let positives: Int
+        /// Sotto questa probabilità di "auto" la foto si rifiuta (misurata, vedi catalog_embeddings.py).
+        let threshold: Float
     }
 
     struct Entry: Decodable, Sendable {
@@ -162,8 +180,10 @@ struct CarRanker: Sendable {
     private let prior: [Float]
     /// Vettori di testo dei colori (`colors.count × dim`); vuoto se il file manca.
     private let colorMatrix: [Float]
+    /// Vettori delle frasi del controllo "c'è un'auto?"; vuoto se il file manca (nessun controllo).
+    private let gateMatrix: [Float]
 
-    init(labels: Data, vectors: Data, colors: Data? = nil) throws {
+    init(labels: Data, vectors: Data, colors: Data? = nil, gate: Data? = nil) throws {
         let decoded = try JSONDecoder().decode(Labels.self, from: labels)
         let count = decoded.models.count
         guard vectors.count == count * decoded.dim * MemoryLayout<Float16>.size else {
@@ -178,6 +198,29 @@ struct CarRanker: Sendable {
         } else {
             self.colorMatrix = []
         }
+        if let gate, let g = decoded.gate, g.positives > 0, g.positives < g.count,
+           gate.count == g.count * decoded.dim * MemoryLayout<Float16>.size {
+            self.gateMatrix = gate.withUnsafeBytes { Array($0.bindMemory(to: Float16.self)).map(Float.init) }
+        } else {
+            self.gateMatrix = []
+        }
+    }
+
+    var carThreshold: Float { labels.gate?.threshold ?? 0 }
+
+    /// Probabilità (0…1) che nella foto ci sia un'auto: softmax fra le frasi con e senza auto.
+    /// nil se il controllo non è disponibile (si propongono comunque le auto).
+    func carProbability(embedding: [Float]) -> Float? {
+        guard let g = labels.gate, !gateMatrix.isEmpty, embedding.count == labels.dim else { return nil }
+        let norm = sqrt(vDSP.sumOfSquares(embedding))
+        guard norm > 0 else { return nil }
+        let e = vDSP.divide(embedding, norm)
+        var cos = [Float](repeating: 0, count: g.count)
+        vDSP_mmul(gateMatrix, 1, e, 1, &cos, 1, vDSP_Length(g.count), 1, vDSP_Length(labels.dim))
+        let logits = vDSP.multiply(labels.logitScale, cos)
+        let top = vDSP.maximum(logits)
+        let exp = logits.map { Foundation.exp($0 - top) }
+        return vDSP.sum(exp[..<g.positives]) / vDSP.sum(exp)
     }
 
     /// Posto in classifica per ogni modello delle famiglie dei rappresentanti dati (in ordine).

@@ -150,6 +150,7 @@ struct CaptureView: View {
                 } else {
                     resultPanel.transition(phaseTransition)
                 }
+            case .noCar: noCarPanel.transition(phaseTransition)
             case .saved: EmptyView()   // lo schermo intero è CardRevealView
             case .submitted: submittedPanel.transition(phaseTransition)
             }
@@ -167,6 +168,8 @@ struct CaptureView: View {
             return nil   // l'unica vibrazione del reveal è all'atterraggio (CardRevealView)
         case .submitted:
             return .success
+        case .noCar:
+            return .warning
         case .aiming, .processing:
             return nil
         }
@@ -283,7 +286,14 @@ struct CaptureView: View {
     /// Titolo e chiusura: la cattura si apre a tutto schermo sopra il pannello.
     private var topBar: some View {
         HStack {
-            Text("Cattura").eyebrow(CSColor.accent)
+            // Capsula di vetro come la X a destra: stessa altezza e stesso materiale sopra la camera.
+            Label("Cattura", systemImage: "camera.viewfinder")
+                .font(CSFont.title(15))
+                .foregroundStyle(CSColor.ink)
+                .padding(.horizontal, CSSpace.md)
+                .frame(height: CSSize.minTap)
+                .glassEffect(.regular, in: .capsule)
+                .accessibilityAddTraits(.isHeader)
             Spacer()
             Button {
                 vm.abandon(manualPickerShown: showModelPicker)
@@ -540,6 +550,27 @@ struct CaptureView: View {
             ManualModelPicker(engineRanking: vm.engineRanking) { make, model, catalogId, year in
                 Task { await vm.submitForReview(make: make, model: model, catalogModelId: catalogId, year: year) }
             }
+        }
+    }
+
+    // MARK: Nessuna auto — niente da scegliere
+
+    private var noCarPanel: some View {
+        VStack(spacing: CSSpace.md) {
+            Surface(.group) {
+                VStack(alignment: .leading, spacing: CSSpace.sm) {
+                    Text("Nessuna auto").eyebrow(CSColor.accentWarm)
+                        .accessibilityAddTraits(.isHeader)
+                    Text("Non vediamo un'auto in questa foto")
+                        .font(CSFont.title(20)).foregroundStyle(CSColor.ink)
+                        .fixedSize(horizontal: false, vertical: true)
+                    Text("Inquadra un'auto vera, intera e di 3/4, poi scatta di nuovo.")
+                        .font(CSFont.body(15)).foregroundStyle(CSColor.inkSecondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            PrimaryButton(title: "Scatta di nuovo", icon: "camera", haptic: false) { vm.retake() }
         }
     }
 
