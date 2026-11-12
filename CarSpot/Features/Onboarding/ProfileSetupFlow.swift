@@ -21,7 +21,6 @@ struct ProfileSetupFlow: View {
 
     // 0 benvenuto · 1 nome e cognome · 2 nome da spotter · 3 permessi · 4 foto · 5 pronto
     private let stepCount = 6
-    private static let rarities: [Rarity] = [.rara, .rara, .rara, .epica, .epica, .leggendaria]
 
     init(account: ProfileAccount) {
         self.account = account
@@ -35,21 +34,12 @@ struct ProfileSetupFlow: View {
     /// Nomi stabili dei passi per le statistiche, nello stesso ordine di `step`.
     private static let stepNames = ["welcome", "real_name", "username", "permissions", "photo", "done"]
 
-    private var rarity: Rarity { Self.rarities[step] }
 
     var body: some View {
         ZStack {
             CSColor.base.ignoresSafeArea()
-            // Solo il colore cambia con il passo: dissolvenza morbida (niente con Reduce Motion).
-            Group {
-                DottedBackdrop(tint: rarity.primary).ignoresSafeArea()
-                RadialGradient(
-                    colors: [rarity.primary.opacity(0.25), .clear],
-                    center: .top, startRadius: 4, endRadius: 420
-                )
-                .ignoresSafeArea()
-            }
-            .animation(reduceMotion ? nil : .smooth(duration: 0.35), value: step)
+            // Puntini neutri, uguali in tutti i passi: il colore sta nelle carte e nell'accent.
+            DottedBackdrop(tint: CSColor.inkSecondary).ignoresSafeArea()
 
             VStack(spacing: 0) {
                 backBar
@@ -57,7 +47,6 @@ struct ProfileSetupFlow: View {
                 bottomBar
             }
         }
-        .preferredColorScheme(.dark)
         .onChange(of: step, initial: true) { _, new in
             guard Self.stepNames.indices.contains(new) else { return }
             AppServices.errors.metric(count: "setup.step", attributes: ["step": .string(Self.stepNames[new])])
@@ -93,7 +82,7 @@ struct ProfileSetupFlow: View {
                     .glassEffect(.regular, in: .circle)
                     .contentShape(.circle)
             }
-            .buttonStyle(.plain)
+            .buttonStyle(CSPressStyle())
             .accessibilityLabel("Indietro")
             .opacity(step == 0 ? 0 : 1)
             .disabled(step == 0 || working)
@@ -179,8 +168,7 @@ struct ProfileSetupFlow: View {
             // Durante il lavoro lo spinner prende il posto del titolo.
             PrimaryButton(
                 title: working ? "" : ctaTitle,
-                icon: working ? nil : ctaIcon,
-                gradient: rarity.gradient
+                icon: working ? nil : ctaIcon
             ) {
                 advance()
             }
@@ -330,7 +318,10 @@ struct ProfileSetupFlow: View {
 /// Intestazione (eyebrow + titolo + sottotitolo) e contenuto, centrati e scrollabili
 /// (tastiera e Dynamic Type grandi non tagliano nulla).
 struct ProfileSetupPage<Content: View>: View {
-    var eyebrow: LocalizedStringKey
+    /// Logo sopra il testo: apre e chiude il setup.
+    var showsBrand = false
+    /// Etichetta sopra il titolo; i passi non la usano (il passo lo dice la barra in alto).
+    var eyebrow: LocalizedStringKey? = nil
     var title: LocalizedStringKey
     /// Riga opzionale sotto il titolo (es. l'handle "@nome"), su una sola riga.
     var handle: String? = nil
@@ -342,7 +333,10 @@ struct ProfileSetupPage<Content: View>: View {
             ScrollView {
                 VStack(spacing: CSSpace.xl) {
                     VStack(spacing: CSSpace.sm) {
-                        Text(eyebrow).eyebrow(CSColor.accent)
+                        if showsBrand {
+                            BrandMark(width: 72).padding(.bottom, CSSpace.sm)
+                        }
+                        if let eyebrow { Text(eyebrow).eyebrow(CSColor.accent) }
                         Text(title)
                             .font(CSFont.display(32))
                             .multilineTextAlignment(.center)
@@ -381,7 +375,7 @@ private struct ProfileSetupReadyStep: View {
 
     var body: some View {
         ProfileSetupPage(
-            eyebrow: "PASSO 5 DI 5",
+            showsBrand: true,
             title: "Sei pronto",
             handle: "@\(username)",
             subtitle: "Inquadra la prima auto che ti colpisce: diventerà la tua prima carta."
@@ -389,17 +383,11 @@ private struct ProfileSetupReadyStep: View {
             VStack(spacing: CSSpace.md) {
                 if avatar != nil {
                     UserAvatar(size: 96, name: username, avatar: avatar)
-                } else {
-                    Image(systemName: "car.side.fill")
-                        .font(.system(size: 88, weight: .black))
-                        .foregroundStyle(Rarity.leggendaria.linearGradient)
-                        .shadow(color: Rarity.leggendaria.primary.opacity(0.5), radius: 24, y: 10)
-                        .accessibilityHidden(true)
                 }
                 if let errorMessage {
                     Text(errorMessage)
                         .font(CSFont.caption(13))
-                        .foregroundStyle(CSColor.accentWarm)
+                        .foregroundStyle(CSColor.danger)
                         .multilineTextAlignment(.center)
                 }
             }

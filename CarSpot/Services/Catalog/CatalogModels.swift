@@ -79,6 +79,9 @@ struct CatalogVariant: Codable, Sendable, Hashable, Identifiable {
     let aliases: [String]
     let updatedAt: Date
     let image: CatalogImage?
+    /// Rarità decisa nel catalogo (`car_variants.rarity`, pipeline `tools/catalog/rarity.py`):
+    /// app e server la leggono. nil negli snapshot vecchi: si ricade su `RarityEngine`.
+    var rarity: Rarity? = nil
 }
 
 struct CatalogSnapshot: Codable, Sendable, Hashable {
@@ -116,6 +119,7 @@ struct CatalogSnapshot: Codable, Sendable, Hashable {
         for m in makes where m.updatedAt > newest { newest = m.updatedAt }
         for m in models where m.updatedAt > newest { newest = m.updatedAt }
         for v in variants where v.updatedAt > newest { newest = v.updatedAt }
+        for d in details ?? [] where d.updatedAt > newest { newest = d.updatedAt }
         return newest == .distantPast ? generatedAt : newest
     }
 

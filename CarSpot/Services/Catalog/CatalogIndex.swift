@@ -71,8 +71,9 @@ struct CatalogIndex: Sendable {
     }
 
     init(_ snapshot: CatalogSnapshot) {
-        detailsByModel = Dictionary((snapshot.details ?? []).map { ($0.modelId, $0) },
-                                    uniquingKeysWith: { old, new in new.updatedAt > old.updatedAt ? new : old })
+        let detailsByModel = Dictionary((snapshot.details ?? []).map { ($0.modelId, $0) },
+                                        uniquingKeysWith: { old, new in new.updatedAt > old.updatedAt ? new : old })
+        self.detailsByModel = detailsByModel
         let makesByID = Dictionary(snapshot.makes.map { ($0.id, $0) }, uniquingKeysWith: { _, new in new })
         let sortedMakes = makesByID.values
             .map { (key: CatalogText.normalize($0.name), make: $0) }
@@ -126,13 +127,15 @@ struct CatalogIndex: Sendable {
             searchWords[model.id] = Array(Set(CatalogText.words(text)))
         }
 
-        // Rarità del catalogo: la stessa regola delle carte catturate.
+        // Rarità del catalogo: quella decisa per la versione; negli snapshot vecchi la regola delle carte.
         var rarityByVariant: [String: Rarity] = [:]
         rarityByVariant.reserveCapacity(variantsByID.count)
         for variant in variantsByID.values {
+            if let decided = variant.rarity { rarityByVariant[variant.id] = decided; continue }
             guard let model = modelsByID[variant.modelId], let make = makesByID[model.makeId] else { continue }
             rarityByVariant[variant.id] = RarityEngine.assess(
-                make: make.name, model: variant.name, year: variant.yearStart ?? model.yearStart
+                make: make.name, model: variant.name, year: Self.rarityYear(variant, model),
+                details: detailsByModel[model.id]
             ).rarity
         }
 
@@ -181,10 +184,18 @@ struct CatalogIndex: Sendable {
 
     /// Rarità stimata dal catalogo (per le versioni non ancora trovate).
     func catalogRarity(of variant: CatalogVariant) -> Rarity {
-        if let cached = rarityByVariant[variant.id] { return cached }
+        if let decided = variant.rarity ?? rarityByVariant[variant.id] { return decided }
         guard let model = modelsByID[variant.modelId], let make = makesByID[model.makeId] else { return .comune }
-        return RarityEngine.assess(make: make.name, model: variant.name,
-                                   year: variant.yearStart ?? model.yearStart).rarity
+        return RarityEngine.assess(make: make.name, model: variant.name, year: Self.rarityYear(variant, model),
+                                   details: detailsByModel[model.id]).rarity
+    }
+
+    /// Come il riconoscimento on-device: metà del periodo di produzione, solo se è chiuso
+    /// (una Panda dal 1980 ancora in listino non prende il bonus d'epoca).
+    private static func rarityYear(_ variant: CatalogVariant, _ model: CatalogModel) -> Int? {
+        guard let start = variant.yearStart ?? model.yearStart,
+              let end = variant.yearEnd ?? model.yearEnd else { return nil }
+        return (start + end) / 2
     }
 
     // MARK: - Ricerca

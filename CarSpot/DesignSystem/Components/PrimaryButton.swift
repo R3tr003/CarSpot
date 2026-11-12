@@ -13,12 +13,13 @@ struct CSPressStyle: ButtonStyle {
     }
 }
 
-/// Azione principale: capsula a colore pieno (il primo di `gradient`), senza
-/// gradiente né alone, con la molla di pressione condivisa.
+/// Azione principale: capsula a colore pieno (il primo di `gradient`, o l'accent),
+/// senza gradiente né alone, con la molla di pressione condivisa.
 struct PrimaryButton: View {
     var title: LocalizedStringKey
     var icon: String? = nil
-    var gradient: [Color] = [CSColor.accent]
+    /// Colori di rarità (testo sempre scuro); `nil` = accent (testo `inkInverse`).
+    var gradient: [Color]? = nil
     /// `false` quando l'azione produce già il suo haptic (es. salvataggio con `.success`).
     var haptic: Bool = true
     var action: () -> Void
@@ -34,10 +35,10 @@ struct PrimaryButton: View {
                 if let icon { Image(systemName: icon).font(CSFont.title(17)) }
                 Text(title).font(CSFont.title(17))
             }
-            .foregroundStyle(CSColor.inkInverse)
+            .foregroundStyle(gradient == nil ? CSColor.inkInverse : CSColor.inkOnBright)
             .frame(maxWidth: .infinity, minHeight: 52)
             .padding(.horizontal, CSSpace.md)
-            .background(Capsule().fill(gradient.first ?? CSColor.accent))
+            .background(Capsule().fill(gradient?.first ?? CSColor.accent))
             .contentShape(Capsule())
         }
         .buttonStyle(CSPressStyle())

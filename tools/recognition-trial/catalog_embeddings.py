@@ -1,6 +1,7 @@
 """Embedding per TUTTI i modelli del catalogo dell'app (catalog-snapshot.json) e misura.
 
     .venv/bin/python -I catalog_embeddings.py build      # testo + prototipi immagine → export/catalog/
+    .venv/bin/python -I catalog_embeddings.py build-cues # frasi con gli indizi visivi → export/catalog/cues.f16
     .venv/bin/python -I catalog_embeddings.py measure    # accuratezza su samples/degraded/stanford
     .venv/bin/python -I catalog_embeddings.py export-app # file per l'app (solo testo) → CarSpot/…/Resources
 
@@ -8,6 +9,9 @@ Due matrici, una riga per modello del catalogo (stesso ordine di `models.json`):
 - `text.f16`  : media dei prompt "a photo of a {marca} {modello}." (text encoder PyTorch)
 - `image.f16` : media degli embedding delle immagini standard delle versioni (encoder Core ML
                 dell'app), righe a zero se il modello non ha immagini
+- `cues.f16`  : "a photo of a {marca} {modello}, {indizi visivi}." per i modelli con `visual_cues_en`
+                (tools/catalog/out/details_rows.json), righe a zero per gli altri. Il vettore usato è
+                norm(text + c × cues): gli indizi non entrano nei template perché il testo è troncato a 64 token.
 Le immagini delle foto da misurare passano dallo stesso encoder Core ML che va nell'app.
 """
 import argparse
@@ -36,6 +40,7 @@ SNAPSHOT = HERE.parent.parent / "CarSpot" / "Services" / "Catalog" / "Resources"
 OUT = HERE / "export" / "catalog"
 IMAGES = HERE / ".cache" / "catalog-images"
 ENCODER = HERE / "export" / "base" / "CarEncoder.mlpackage"
+DETAILS = HERE.parent / "catalog" / "out" / "details_rows.json"
 
 
 def load_catalog():
@@ -105,6 +110,36 @@ def build(_args) -> None:
     print("→", OUT)
 
 
+@torch.no_grad()
+def build_cues(_args) -> None:
+    _, makes, models = load_catalog()
+    cues = {r["model_id"]: r["visual_cues_en"] for r in json.loads(DETAILS.read_text(encoding="utf-8"))
+            if r.get("visual_cues_en")}
+    model, proc = load_model("base")
+    meta = json.loads((OUT / "models.json").read_text())
+    C = np.zeros((meta["count"], meta["dim"]), dtype=np.float32)
+    done = 0
+    for i, m in enumerate(models):
+        if m["id"] not in cues:
+            continue
+        text = f"a photo of a {makes[m['makeId']]['name']} {m['name']}, {cues[m['id']]}.".lower()
+        inp = proc(text=[text], padding="max_length", max_length=64, truncation=True, return_tensors="pt").to(model.device)
+        f = model.get_text_features(**inp)
+        f = f if isinstance(f, torch.Tensor) else f.pooler_output
+        C[i] = (f / f.norm(dim=-1, keepdim=True))[0].float().cpu().numpy()
+        done += 1
+    C.astype(np.float16).tofile(OUT / "cues.f16")
+    print(f"indizi: {done} modelli su {len(models)} → {OUT / 'cues.f16'}")
+
+
+def mix_cues(T: np.ndarray, C: np.ndarray, c: float) -> np.ndarray:
+    """Matrice testo con gli indizi: i modelli senza indizi (riga a zero) restano uguali."""
+    if not c:
+        return T
+    M = T + c * C
+    return M / np.linalg.norm(M, axis=1, keepdims=True)
+
+
 def families(models) -> list[int]:
     """Indice della "famiglia" di ogni modello: il modello della stessa marca col nome più corto
     di cui questo è il nome intero o un prefisso ("A5 8T" → "A5"). Il catalogo divide spesso le
@@ -151,8 +186,12 @@ def leaked() -> set[str]:
     """Foto di prova Commons che sono anche immagini standard del catalogo: falserebbero i prototipi."""
     snap, _, _ = load_catalog()
     src = {v["image"]["title"] for v in snap["variants"] if v.get("image")}
-    rows = csv.DictReader(open(HERE / "samples" / "LICENSES.csv", encoding="utf-8"))
-    return {r["file"] for r in rows if r["title"] in src}
+    out = set()
+    for folder in ("samples", "extra"):
+        path = HERE / folder / "LICENSES.csv"
+        if path.exists():
+            out |= {r["file"] for r in csv.DictReader(open(path, encoding="utf-8")) if r["title"] in src}
+    return out
 
 
 def measure(args) -> None:
@@ -165,6 +204,8 @@ def measure(args) -> None:
     fam = families(models)
     index = {mid: i for i, mid in enumerate(meta["modelIds"])}
     prior = np.log1p(np.array([m["popularity"] for m in models], dtype=np.float32))
+    C = np.fromfile(OUT / "cues.f16", dtype=np.float16).astype(np.float32).reshape(T.shape) if (OUT / "cues.f16").exists() else np.zeros_like(T)
+    has_cues = np.abs(C).sum(1) > 0
     ml = encoder()
     for folder in args.sets:
         rows = list(csv.DictReader(open(HERE / folder / "truth.csv", encoding="utf-8")))[: args.limit]
@@ -178,31 +219,45 @@ def measure(args) -> None:
                 continue
             data.append((embed(ml, HERE / folder / r["file"]), ids))
         print(f"\n{folder}: {len(data)} foto (fuori catalogo: {sorted(missing) or 'nessuna'})")
-        for w in args.weights:
-            for beta in args.betas:
-                top1 = top3 = mk1 = 0
-                confs = []
-                for e, ids in data:
-                    fams = {fam[index[i]] for i in ids}
-                    s = scores(T, I, e, w, meta["logitScale"], prior, beta)
-                    p = np.exp(s - s.max()); p /= p.sum()
-                    top = ranked(p, fam)
-                    ok1 = fam[top[0][0]] in fams
-                    top1 += ok1; top3 += any(fam[i] in fams for i, _ in top)
-                    mk1 += models[top[0][0]]["makeId"] in {models[index[i]]["makeId"] for i in ids}
-                    confs.append((top[0][1], ok1))
-                n = len(data)
-                hi = [ok for c, ok in confs if c >= 0.7]
-                lo = [ok for c, ok in confs if c < 0.5]
-                print(f"  w={w:<4} β={beta:<4} marca {mk1/n:.1%} · modello top1 {top1/n:.1%} top3 {top3/n:.1%}"
-                      f" · conf≥0,7: {len(hi)/n:.0%} tenute {sum(hi)/max(1,len(hi)):.0%} giuste"
-                      f" · conf<0,5: {len(lo)/n:.0%}")
+        for c in args.cues:
+            Tc = mix_cues(T, C, c)
+            for w in args.weights:
+                for beta in args.betas:
+                    top1 = top3 = mk1 = with_cue = 0
+                    confs = []
+                    wrong: dict[str, int] = {}
+                    for e, ids in data:
+                        fams = {fam[index[i]] for i in ids}
+                        s = scores(Tc, I, e, w, meta["logitScale"], prior, beta)
+                        p = np.exp(s - s.max()); p /= p.sum()
+                        top = ranked(p, fam)
+                        ok1 = fam[top[0][0]] in fams
+                        top1 += ok1; top3 += any(fam[i] in fams for i, _ in top)
+                        mk1 += models[top[0][0]]["makeId"] in {models[index[i]]["makeId"] for i in ids}
+                        with_cue += bool(has_cues[top[0][0]])
+                        confs.append((top[0][1], ok1))
+                        for i, _ in top:  # calamite: modelli proposti in top-3 per foto d'altro
+                            if fam[i] not in fams:
+                                wrong[models[i]["id"]] = wrong.get(models[i]["id"], 0) + 1
+                    n = len(data)
+                    hi = [ok for conf, ok in confs if conf >= 0.7]
+                    lo = [ok for conf, ok in confs if conf < 0.5]
+                    worst = sorted(wrong.items(), key=lambda x: -x[1])[:4]
+                    smart = sum(v for k, v in wrong.items() if k in ("smart-1", "smart-2", "smart-3", "smart-5"))
+                    print(f"  c={c:<4} w={w:<4} β={beta:<4} marca {mk1/n:.1%} · modello top1 {top1/n:.1%} top3 {top3/n:.1%}"
+                          f" · conf≥0,7: {len(hi)/n:.0%} tenute {sum(hi)/max(1,len(hi)):.0%} giuste"
+                          f" · conf<0,5: {len(lo)/n:.0%} · top1 con indizi {with_cue/n:.0%}"
+                          f" · smart# errati in top3: {smart} · calamite {worst}")
 
 
 APP = HERE.parent.parent / "CarSpot" / "Services" / "Recognition" / "Resources"
 # Scelti con `measure` (2026-11-03): i prototipi immagine peggiorano (w=0), il peso della
 # popolarità aiuta senza schiacciare i modelli rari (β=2; 3+ non provato per non adattarsi a 76 foto).
 APP_BETA = 2.0
+# Peso degli indizi visivi nei vettori di testo (REPORT.md, 2026-11-06). Sale di uno APP_VECTORS_VERSION
+# ogni volta che i vettori cambiano: finisce nella versione del riconoscimento nelle metriche.
+APP_CUE_WEIGHT = 0.25
+APP_VECTORS_VERSION = 3
 
 
 # Colore della carrozzeria, zero-shot con lo stesso encoder. Chiave = nome italiano mostrato
@@ -260,7 +315,9 @@ def export_app(_args) -> None:
     meta = json.loads((OUT / "models.json").read_text())
     assert meta["modelIds"] == [m["id"] for m in models], "export/catalog non allineato allo snapshot: rifai build"
     APP.mkdir(parents=True, exist_ok=True)
-    (APP / "car-embeddings.f16").write_bytes((OUT / "text.f16").read_bytes())
+    T = np.fromfile(OUT / "text.f16", dtype=np.float16).astype(np.float32).reshape(meta["count"], meta["dim"])
+    C = np.fromfile(OUT / "cues.f16", dtype=np.float16).astype(np.float32).reshape(T.shape)
+    mix_cues(T, C, APP_CUE_WEIGHT).astype(np.float16).tofile(APP / "car-embeddings.f16")
     # Encoder (93 MB, gitignorato: si rigenera con convert_coreml.py). Senza, l'app usa il mock.
     shutil.rmtree(APP / ENCODER.name, ignore_errors=True)
     shutil.copytree(ENCODER, APP / ENCODER.name)
@@ -268,7 +325,7 @@ def export_app(_args) -> None:
     gate_embeddings().astype(np.float16).tofile(APP / "car-gate.f16")
     fam = families(models)
     labels = {
-        "catalogVersion": meta["catalogVersion"], "dim": meta["dim"], "logitScale": meta["logitScale"],
+        "catalogVersion": APP_VECTORS_VERSION, "dim": meta["dim"], "logitScale": meta["logitScale"],
         "popularityWeight": APP_BETA, "colors": list(COLORS),
         "gate": {"count": len(GATE_POS) + len(GATE_NEG), "positives": len(GATE_POS), "threshold": GATE_THRESHOLD},
         "models": [{"id": m["id"], "make": makes[m["makeId"]]["name"], "model": m["name"],
@@ -283,10 +340,12 @@ def main() -> None:
     ap = argparse.ArgumentParser()
     sub = ap.add_subparsers(dest="cmd", required=True)
     sub.add_parser("build").set_defaults(fn=build)
+    sub.add_parser("build-cues").set_defaults(fn=build_cues)
     m = sub.add_parser("measure")
-    m.add_argument("--sets", nargs="+", default=["samples", "degraded", "stanford"])
-    m.add_argument("--weights", nargs="+", type=float, default=[0.0, 0.25])
-    m.add_argument("--betas", nargs="+", type=float, default=[0.0, 1.0, 2.0])
+    m.add_argument("--sets", nargs="+", default=["samples", "degraded", "stanford", "extra"])
+    m.add_argument("--cues", nargs="+", type=float, default=[0.0, 0.5, 1.0])
+    m.add_argument("--weights", nargs="+", type=float, default=[0.0])
+    m.add_argument("--betas", nargs="+", type=float, default=[2.0])
     m.add_argument("--limit", type=int, default=400)
     m.set_defaults(fn=measure)
     sub.add_parser("export-app").set_defaults(fn=export_app)

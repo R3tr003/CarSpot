@@ -1,31 +1,11 @@
 import SwiftUI
 
-/// The app-wide atmosphere: a warm near-black base with a soft directional glow
-/// and a fine grain overlay so surfaces never read as flat fields of colour.
+/// Fondo neutro dell'app: il nero caldo (o l'avorio) più una grana fine, così le
+/// superfici non sembrano piatte. Niente velature colorate: il colore sta nelle carte.
 struct AsphaltBackground: View {
-    var tint: Color = CSColor.accent
-    var intensity: Double = 1
-
     var body: some View {
         ZStack {
             CSColor.base
-
-            // Top-corner aurora wash.
-            RadialGradient(
-                colors: [tint.opacity(0.22 * intensity), .clear],
-                center: .topTrailing,
-                startRadius: 8,
-                endRadius: 520
-            )
-
-            // Low warm counter-glow grounds the composition.
-            RadialGradient(
-                colors: [CSColor.accentWarm.opacity(0.10 * intensity), .clear],
-                center: .bottomLeading,
-                startRadius: 8,
-                endRadius: 480
-            )
-
             GrainOverlay(opacity: 0.05)
         }
         .ignoresSafeArea()

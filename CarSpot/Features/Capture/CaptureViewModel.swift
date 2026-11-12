@@ -108,6 +108,8 @@ final class CaptureViewModel {
     private(set) var submittedReview: CardReview?
     /// Invio in verifica in corso: al posto dei candidati c'è lo skeleton del pannello.
     private(set) var isSubmittingReview = false
+    /// Richiesta inviata, verdetto in arrivo: il pannello è già usabile.
+    private(set) var isVerifyingReview = false
     /// Messaggio d'errore per l'utente (mai testo tecnico).
     private(set) var errorMessage: String?
     /// Cambia a ogni errore: serve a far ripartire il timer di auto-chiusura.
@@ -288,8 +290,14 @@ final class CaptureViewModel {
     private func persist(into context: ModelContext) async {
         guard let candidate = selected else { return }
         let year = candidate.yearEstimate ?? Calendar.current.component(.year, from: .now)
-        let a = AppServices.errors.measureSync("capture.rarity", operation: "capture") {
-            RarityEngine.assess(make: candidate.make, model: candidate.model, year: year)
+        var a = AppServices.errors.measureSync("capture.rarity", operation: "capture") {
+            RarityEngine.assess(make: candidate.make, model: candidate.model, year: year,
+                                details: Self.catalogDetails(make: candidate.make, model: candidate.model,
+                                                             catalogModelId: candidate.catalogModelId, year: year))
+        }
+        // Versione del catalogo riconosciuta: vale la rarità decisa lì (la stessa dell'album).
+        if let decided = Self.catalogRarity(make: candidate.make, model: candidate.model, year: year) {
+            a.rarity = decided
         }
         // Se la codifica in background non è ancora pronta (raro) si ricade su quella locale.
         let photo = photoJPEG ?? anonymizedImage.flatMap { PhotoEncoding.jpeg($0) }
@@ -401,38 +409,79 @@ final class CaptureViewModel {
         }
         isSaving = true
         isSubmittingReview = true
-        defer { isSaving = false; isSubmittingReview = false }
+        let sent = await sendReview(make: make, model: model, catalogModelId: catalogModelId,
+                                    year: year, ownerId: ownerId)
+        isSaving = false
+        isSubmittingReview = false
+        guard let sent, phase == .result else { return }
+
+        let top1 = Self.percent(recognition?.top1Confidence ?? 0)
+        reportManualChoice(catalogModelId: catalogModelId)
+        // Foto e richiesta sono al sicuro: niente attesa sul posto. Il pannello è già usabile,
+        // si può chiudere o scattare ancora, e il verdetto lo aggiorna quando arriva.
+        submittedReview = sent
+        isVerifyingReview = true
+        errorMessage = nil
+        phase = .submitted
+
+        // shortcut: chiudendo subito, anche la cronologia chiede questa verifica (una chiamata
+        // Gemini in più, il server tiene la prima risposta); dedup lato server se pesa sulla quota.
+        let status = (try? await reviewService.verify(id: sent.id)) ?? .pending
+        reportReviewSubmitted(sent, top1: top1, status: status)
+        // Approvata da Gemini: la carta è già sul server, la si scarica.
+        if status == .approved, let sync = SyncService.shared {
+            Task { await sync.syncNow(force: true) }
+        }
+        // Se nel frattempo si è passati a un'altra foto, questo pannello non c'è più.
+        guard submittedReview?.id == sent.id else { return }
+        isVerifyingReview = false
+        submittedReview?.status = status
+        switch status {
+        case .approved: AccessibilityNotification.Announcement(String(localized: "Verificata")).post()
+        case .rejected: AccessibilityNotification.Announcement(String(localized: "Non confermata")).post()
+        case .pending, .needsReview: break
+        }
+    }
+
+    /// Rarità decisa nel catalogo per la versione esatta; nil se fuori catalogo o versione ignota.
+    private static func catalogRarity(make: String, model: String, year: Int) -> Rarity? {
+        guard let matcher = CatalogStore.shared.matcher,
+              case .variant(let id) = matcher.match(make: make, model: model, year: year),
+              let variant = matcher.index.variant(id: id) else { return nil }
+        return matcher.index.catalogRarity(of: variant)
+    }
+
+    /// Scheda del modello per la rarità; `nil` se il catalogo non è ancora caricato: vale il ripiego.
+    private static func catalogDetails(make: String, model: String, catalogModelId: String?,
+                                       year: Int) -> CatalogModelDetails? {
+        let store = CatalogStore.shared
+        guard let index = store.index, let matcher = store.matcher else { return nil }
+        return RarityEngine.details(make: make, model: model, year: year, catalogModelId: catalogModelId,
+                                    index: index, matcher: matcher)
+    }
+
+    /// Foto caricata e richiesta registrata; `nil` se non è andata (errore già mostrato).
+    private func sendReview(make: String, model: String, catalogModelId: String?, year: Int?,
+                            ownerId: String) async -> CardReview? {
         let estimate = year ?? Calendar.current.component(.year, from: .now)
-        let a = RarityEngine.assess(make: make, model: model, year: estimate)
         guard let photo = photoJPEG ?? anonymizedImage.flatMap({ PhotoEncoding.jpeg($0) }) else {
-            fail(.photoUnreadable); return
+            fail(.photoUnreadable); return nil
         }
         await awaitSpot(upTo: Self.spotWait)
-        guard phase == .result else { return }
-        let id = UUID()
-        var review = CardReview(
-            id: id, ownerId: ownerId, make: make, model: model, catalogModelId: catalogModelId,
-            year: estimate, rarity: a.rarity.rawValue, colorName: photoColor,
-            power: a.power, agility: a.agility, presence: a.presence,
-            photoPath: CardReview.photoPath(ownerId: ownerId, id: id),
+        guard phase == .result else { return nil }
+        let review = CardReview.make(
+            ownerId: ownerId, make: make, model: model, catalogModelId: catalogModelId,
+            year: estimate, colorName: photoColor,
             spottedArea: spottedArea ?? String(localized: "Zona sconosciuta"), capturedAt: .now)
         do {
-            review.status = try await reviewService.submit(review, photo: photo)
+            try await reviewService.submit(review, photo: photo)
+            return review
         } catch {
             captureLog.error("Invio in verifica fallito: \(error.localizedDescription)")
             AppServices.errors.record(error, area: .capture, step: "submit_review")
             showError(AppError.shown(for: error, fallback: .saveCardFailed), retry: .dismiss)
-            return
+            return nil
         }
-        guard phase == .result else { return }
-        reportManualChoice(review, catalogModelId: catalogModelId)
-        // Approvata subito da Gemini: la carta è già sul server, la si scarica.
-        if review.status == .approved, let sync = SyncService.shared {
-            Task { await sync.syncNow(force: true) }
-        }
-        submittedReview = review
-        errorMessage = nil
-        phase = .submitted
     }
 
     /// Nessuna auto nella foto: pannello dedicato (resta finché l'utente non riscatta o chiude).
@@ -481,6 +530,7 @@ final class CaptureViewModel {
         savedCard = nil
         revealInfo = nil
         submittedReview = nil
+        isVerifyingReview = false
         errorMessage = nil
         phase = .aiming
     }
@@ -578,16 +628,19 @@ final class CaptureViewModel {
     }
 
     /// Modello cercato a mano e inviato in verifica.
-    private func reportManualChoice(_ review: CardReview, catalogModelId: String?) {
-        AppServices.analytics.track(.reviewSubmitted(
-            make: review.make, rarity: review.rarity,
-            top1Confidence: Self.percent(recognition?.top1Confidence ?? 0), initialStatus: review.status.rawValue))
-        AppServices.errors.metric(count: "review.submitted", attributes: ["status": .string(review.status.rawValue)])
+    private func reportManualChoice(catalogModelId: String?) {
         RecognitionStats.record(.manual)
         if let r = recognition {
             RecognitionFeedback(result: r, source: captureSource.rawValue, outcome: .manual,
                                 chosenModelId: catalogModelId).send()
         }
+    }
+
+    /// Invio in verifica con il primo esito (dopo la risposta di `verify`).
+    private func reportReviewSubmitted(_ review: CardReview, top1: Int, status: CardReview.Status) {
+        AppServices.analytics.track(.reviewSubmitted(
+            make: review.make, rarity: review.rarity, top1Confidence: top1, initialStatus: status.rawValue))
+        AppServices.errors.metric(count: "review.submitted", attributes: ["status": .string(status.rawValue)])
     }
 
     /// Risultati visti ma nessuna scelta (riprova o chiusura): il motore non ha convinto.

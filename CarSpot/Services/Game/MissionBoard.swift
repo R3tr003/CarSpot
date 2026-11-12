@@ -32,9 +32,10 @@ struct MissionSegment: Sendable, Identifiable {
 
 /// Tabellone delle missioni per la UI: logica pura, da chiamare fuori dal `body`.
 enum MissionBoard {
-    /// Ordine: day, week, month, community.
+    /// Ordine: day, week, month, community. `keep`: avanzi appena riscattati che restano
+    /// visibili il tempo dell'animazione di conferma.
     static func build(cards: [MissionCard], ownerId: String, claimed: Set<String>, seen: Set<String>,
-                      community: [CommunityMission], region: String?, now: Date,
+                      keep: Set<String> = [], community: [CommunityMission], region: String?, now: Date,
                       calendar: Calendar) -> [MissionSegment] {
         func status(_ mission: Mission) -> MissionStatus {
             let value = mission.rule.progress(cards: cards, from: mission.period.start, to: mission.period.end)
@@ -54,7 +55,7 @@ enum MissionBoard {
             while now < earlier.claimDeadline {
                 leftovers += MissionEngine.personal(for: earlier, ownerId: ownerId, cards: cards, calendar: calendar)
                     .map(status)
-                    .filter(\.claimable)
+                    .filter { $0.claimable || keep.contains($0.id) }
                 earlier = earlier.previous(calendar: calendar)
             }
             return MissionSegment(kind: kind, current: current, leftovers: leftovers, endsAt: period.end)
@@ -66,7 +67,7 @@ enum MissionBoard {
         let active = all.filter { $0.period.start <= now && now < $0.period.end }.map(status)
         let finished = all.filter { $0.period.end <= now && now < $0.period.claimDeadline }
             .map(status)
-            .filter(\.claimable)
+            .filter { $0.claimable || keep.contains($0.id) }
         segments.append(MissionSegment(kind: .community, current: active, leftovers: finished, endsAt: nil))
         return segments
     }

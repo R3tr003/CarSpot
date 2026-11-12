@@ -9,25 +9,21 @@ struct ProfileSetupWelcomeStep: View {
         let icon: String
         let title: LocalizedStringKey
         let caption: LocalizedStringKey
-        let rarity: Rarity
         var id: String { icon }
     }
 
     private static let items: [Item] = [
         Item(icon: "camera.viewfinder", title: "Fotografa",
-             caption: "Inquadra un'auto: la riconosciamo e sfochiamo targhe e volti sul telefono.",
-             rarity: .comune),
+             caption: "Inquadra un'auto: la riconosciamo e sfochiamo targhe e volti sul telefono."),
         Item(icon: "square.grid.2x2.fill", title: "Colleziona",
-             caption: "Ogni auto diventa una carta con la sua rarità, da Comune a Leggendaria.",
-             rarity: .rara),
+             caption: "Ogni auto diventa una carta con la sua rarità, da Comune a Leggendaria."),
         Item(icon: "map.fill", title: "Conquista la zona",
-             caption: "Sfide del giorno, punti esperienza e classifiche del tuo quartiere.",
-             rarity: .leggendaria)
+             caption: "Sfide del giorno, punti esperienza e classifiche del tuo quartiere.")
     ]
 
     var body: some View {
         ProfileSetupPage(
-            eyebrow: "BENVENUTO SU CARSPOT",
+            showsBrand: true,
             title: "Le auto che incroci diventano carte",
             subtitle: "Ogni avvistamento è un pezzo della tua collezione. Ecco come funziona."
         ) {
@@ -53,9 +49,9 @@ struct ProfileSetupWelcomeStep: View {
         HStack(alignment: .top, spacing: CSSpace.md) {
             Image(systemName: item.icon)
                 .font(CSFont.title(18))
-                .foregroundStyle(item.rarity.primary)
+                .foregroundStyle(CSColor.accent)
                 .frame(width: CSSize.minTap, height: CSSize.minTap)
-                .background(item.rarity.primary.opacity(0.16), in: .circle)
+                .background(CSColor.accent.opacity(0.14), in: .circle)
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: CSSpace.xxs) {
                 Text(item.title)

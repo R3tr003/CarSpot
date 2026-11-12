@@ -194,6 +194,8 @@ def clean_company(name: str) -> str:
     return name
 
 
+# shortcut: con la marca grezza "Aston Martin Lagonda" (unita ad Aston Martin dopo) toglie solo "Aston";
+# i nomi colpiti si correggono in curated/model_fixes.csv (id stabili). Correggere qui cambierebbe gli id.
 def strip_make(label: str, make: str) -> str:
     n = label.strip()
     for prefix in sorted({make, make.replace("-", " "), make.split()[0]}, key=len, reverse=True):
@@ -221,7 +223,12 @@ def model_name(it: dict, make: str) -> str:
         label = re.sub(r"\s*\([^)]*\)", "", label)
         parts = [x.strip() for x in label.split("/")]
         label = next((x for x in parts if normalize(x).startswith(normalize(make) + " ")), parts[0])
-    return translate_name(strip_make(strip_generation(label), make))
+    stripped = strip_generation(label)
+    code = strip_generation(label[len(stripped):].strip())
+    if code and (normalize(make) + " ").startswith(normalize(stripped) + " "):
+        # "Volvo XC90" con marca "Volvo Cars", "Ferrari F40", "Hyundai i10": il suffisso tolto era il modello.
+        return translate_name(code)
+    return translate_name(strip_make(stripped, make))
 
 
 def body_type(classes: list[str], labels: dict, description: str = "") -> str:
@@ -291,6 +298,31 @@ def canonical_makes(names: set[str], merges: dict[str, str]) -> dict[str, str | 
     return out
 
 
+def apply_model_fixes(models: list[dict], report: Counter) -> None:
+    """curated/model_fixes.csv: nome europeo, carrozzeria, anni, alias e popolarità per id (l'id non cambia).
+    Il nome vecchio resta come alias, così le carte salvate continuano ad abbinarsi."""
+    by_id = {m["id"]: m for m in models}
+    for row in load_csv("model_fixes.csv"):
+        m = by_id.get(row["model_id"])
+        if not m:
+            continue
+        aliases = set(m["aliases"]) | {a.strip() for a in (row.get("aliases") or "").split("|") if a.strip()}
+        if (name := (row.get("name") or "").strip()) and name != m["name"]:
+            aliases.add(m["name"])
+            m["name"] = name
+        if pop := (row.get("popularity") or "").strip():
+            m["popularity"] = int(pop)  # modelli recenti che Wikidata conosce poco (Evoque, DR 5.0)
+        if body := (row.get("body_type") or "").strip():
+            m["bodyType"] = body
+        if ys := (row.get("year_start") or "").strip():
+            m["yearStart"] = int(ys)
+            # "-" = ancora in produzione; vuoto = lascia l'anno di Wikidata.
+            ye = (row.get("year_end") or "").strip()
+            m["yearEnd"] = None if ye in ("", "-") else int(ye)
+        m["aliases"] = sorted(a for a in aliases if normalize(a) != normalize(m["name"]))
+        report["modelli corretti a mano"] += 1
+
+
 def main() -> None:
     raw = read_json(OUT / "wikidata_raw.json")
     labels = class_labels(raw)
@@ -307,6 +339,11 @@ def main() -> None:
     for row in load_csv("make_aliases.csv"):
         curated_make_alias[normalize(row["make"])].append(row["alias"])
     exclude = {row["qid"] for row in load_csv("exclude.csv")}
+    # Catalogo ristretto (decisione utente 2026-11-09): solo i modelli di keep.csv, più gli item
+    # di include.csv forzati dentro anche se un filtro automatico li scarterebbe (Ferrari F40…).
+    include_names = {row["qid"]: row["name"] for row in load_csv("include.csv")}
+    include = set(include_names)
+    keep_ids = {row["model_id"] for row in load_csv("keep.csv")}
 
     sinfo = series_info(raw)
 
@@ -322,9 +359,10 @@ def main() -> None:
         return None, None
 
     def parent_of(q: str, it: dict, make: str) -> str | None:
-        """Serie dell'item: P179, oppure una classe P279 della stessa marca ("bmw 3 series")."""
+        """Serie dell'item: P179, oppure una classe P279 della stessa marca ("bmw 3 series").
+        Una serie in exclude.csv è una categoria (coupe, supermini): l'item resta col suo nome."""
         for s_ in it["series"]:
-            if s_ != q and info_of(s_):
+            if s_ != q and s_ not in exclude and info_of(s_):
                 return s_
         mk = normalize(make)
         for p_ in it["subclassOf"]:
@@ -339,11 +377,13 @@ def main() -> None:
     group_country: dict[str, Counter] = defaultdict(Counter)
     pending_variants: list[tuple[str, str, str, str]] = []  # (qid, serie, nome, marca)
     for q, it in raw.items():
-        if q in exclude:
+        if q in include and not (it["en"] or it["it"]):
+            it = dict(it, en=include_names[q])  # item senza etichetta (Tesla Model S)
+        if q in exclude and q not in include:
             report["escluso a mano"] += 1
             continue
         classes = it["instanceOf"] + it["subclassOf"]
-        if is_excluded(classes, labels) or is_excluded([], labels, desc.get(q, "")):
+        if q not in include and (is_excluded(classes, labels) or is_excluded([], labels, desc.get(q, ""))):
             report["classe esclusa (concept, corsa, camion…)"] += 1
             continue
         make, country = make_of(it)
@@ -411,17 +451,19 @@ def main() -> None:
             info = merge_generations(cluster)
             ys, ye = info["yearStart"], info["yearEnd"]
             latest = info["latestStart"]
-            if ((ye is not None and ye < MIN_YEAR) or (latest is not None and latest < MIN_YEAR - 5)) \
+            if any(m["qid"] in include for m in cluster):
+                pass  # forzato da include.csv
+            elif ((ye is not None and ye < MIN_YEAR) or (latest is not None and latest < MIN_YEAR - 5)) \
                     and info["popularity"] < CLASSIC_MIN_SITELINKS:
                 report["classica poco nota (finita prima del 1980)"] += 1
                 continue
-            if ys is None and ye is None and info["popularity"] < NO_DATE_MIN_SITELINKS:
+            elif ys is None and ye is None and info["popularity"] < NO_DATE_MIN_SITELINKS:
                 report["senza anni e poco noto"] += 1
                 continue
-            if not info["european"]:
+            elif not info["european"]:
                 report["senza articolo it/de/fr"] += 1
                 continue
-            if not info["image"] and info["popularity"] < NO_IMAGE_MIN_SITELINKS:
+            elif not info["image"] and info["popularity"] < NO_IMAGE_MIN_SITELINKS:
                 report["senza immagine e poco noto"] += 1
                 continue
             make_name = Counter(m["_make"] for m in cluster).most_common(1)[0][0]
@@ -462,17 +504,34 @@ def main() -> None:
     per_make = defaultdict(list)
     for m in models:
         per_make[m["makeId"]].append(m)
+    def forced(m: dict) -> bool:
+        return bool(include & set(m["wikidata"]))
+
     keep = {mk for mk, ms in per_make.items()
-            if len(ms) >= MIN_MODELS_PER_MAKE and any(m["image"] for m in ms)}
+            if (len(ms) >= MIN_MODELS_PER_MAKE and any(m["image"] for m in ms)) or any(map(forced, ms))}
     report["marche scartate (piccole o senza immagini)"] = len(per_make) - len(keep)
     models = [m for m in models if m["makeId"] in keep]
+    if keep_ids:
+        missing_keep = keep_ids - {m["id"] for m in models}
+        report["modelli fuori da keep.csv"] = sum(1 for m in models if m["id"] not in keep_ids and not forced(m))
+        models = [m for m in models if m["id"] in keep_ids or forced(m)]
+        keep &= {m["makeId"] for m in models}
+    else:
+        missing_keep = set()
+    apply_model_fixes(models, report)
+    # Alias uguali alla marca o a una sua parola ("BMW", "Martin"): non distinguono il modello.
+    for m in models:
+        mk = makes[m["makeId"]]["name"]
+        noise = {normalize(mk)} | set(normalize(mk).split())
+        m["aliases"] = [a for a in m["aliases"] if normalize(a) not in noise]
     makes = {k: v for k, v in makes.items() if k in keep}
     for k, v in makes.items():
         v["aliases"] = sorted(set(curated_make_alias.get(normalize(v["name"]), [])))
 
     # 6) Versioni: base + curate.
-    model_by_name = {(m["makeId"], normalize(n)): m for m in models
-                     for n in [m["name"]] + m["aliases"]}
+    # I nomi vincono sugli alias ("Vantage" è il modello attuale, alias del Vantage (1972)).
+    model_by_name = {(m["makeId"], normalize(n)): m for m in models for n in m["aliases"]}
+    model_by_name |= {(m["makeId"], normalize(m["name"])): m for m in models}
     variants = []
     for m in models:
         variants.append({"id": m["id"], "modelId": m["id"], "name": m["name"], "isBase": True,
@@ -534,6 +593,7 @@ def main() -> None:
              f"- Modelli con immagine: {sum(1 for m in models if m['image'])}", "", "## Scarti", ""]
     lines += [f"- {k}: {v}" for k, v in report.most_common()]
     lines += ["", "## Versioni curate senza modello", ""] + [f"- {x}" for x in missing_curated]
+    lines += ["", "## Id di keep.csv non trovati", ""] + [f"- {x}" for x in sorted(missing_keep)]
     lines += ["", "## Modelli per marca", ""]
     lines += [f"- {makes[mk]['name']}: {len(ms)}" for mk, ms in
               sorted(((mk, ms) for mk, ms in per_make.items() if mk in keep), key=lambda x: -len(x[1]))]

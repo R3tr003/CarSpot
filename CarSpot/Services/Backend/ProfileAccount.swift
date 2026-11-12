@@ -17,6 +17,34 @@ enum ProfileAccountError: LocalizedError, Sendable {
     }
 }
 
+/// Istantanea di nome da spotter e versione della foto dell'ultimo utente: al prossimo avvio
+/// header e saluto di Oggi compaiono subito, poi la rete li aggiorna. Solo sul dispositivo,
+/// nessuna posizione; si cancella al logout.
+struct ProfileSnapshot: Codable, Equatable, Sendable {
+    static let key = "profileSnapshot"
+    let userId: String
+    var username: String
+    var avatarPath: String?
+    var avatarUpdatedAt: Date?
+
+    /// `nil` se manca o è di un altro utente.
+    static func load(userId: String, from defaults: UserDefaults = .standard) -> ProfileSnapshot? {
+        guard let data = defaults.data(forKey: key),
+              let snapshot = try? JSONDecoder().decode(ProfileSnapshot.self, from: data),
+              snapshot.userId == userId else { return nil }
+        return snapshot
+    }
+
+    func save(to defaults: UserDefaults = .standard) {
+        guard let data = try? JSONEncoder().encode(self) else { return }
+        defaults.set(data, forKey: Self.key)
+    }
+
+    static func clear(from defaults: UserDefaults = .standard) {
+        defaults.removeObject(forKey: key)
+    }
+}
+
 /// Stato "account" della riga `profiles` dell'utente Clerk: nome da spotter e
 /// completamento del primo setup (`onboarded_at`). Non blocca mai l'utente:
 /// senza backend o con errori di rete `needsSetup` diventa `false`.
@@ -26,6 +54,9 @@ final class ProfileAccount {
     private static let log = Logger(subsystem: "com.carspot.andrea.app", category: "profile")
     private static let cacheKey = "profileOnboardedUserIds"
     private static let loadTimeout: Duration = .seconds(10)
+    /// Rete lenta: dopo `loadTimeout` si entra comunque nell'app. Parte da `prepare`, così
+    /// copre anche `ensureProfile`, che viene prima di `load`.
+    @ObservationIgnored private var loadWatchdog: Task<Void, Never>?
 
     /// Utente a cui si riferisce lo stato qui sotto.
     private(set) var userId: String?
@@ -60,9 +91,11 @@ final class ProfileAccount {
         }
     }
     private struct AvatarRow: Decodable, Sendable {
+        let username: String?
         let avatarPath: String?
         let avatarUpdatedAt: String?
         enum CodingKeys: String, CodingKey {
+            case username
             case avatarPath = "avatar_path"
             case avatarUpdatedAt = "avatar_updated_at"
         }
@@ -116,12 +149,25 @@ final class ProfileAccount {
         username = ""
         avatarPath = nil
         avatarUpdatedAt = nil
+        // Ultimi valori noti di questo utente: header e saluto subito, la rete li aggiorna.
+        if let snapshot = ProfileSnapshot.load(userId: userId) {
+            username = snapshot.username
+            avatarPath = snapshot.avatarPath
+            avatarUpdatedAt = snapshot.avatarUpdatedAt
+        }
         isAvatarBusy = false
         avatarImportAttempted = false
+        loadWatchdog?.cancel()
         if SupabaseBackend.shared == nil || Self.isCachedOnboarded(userId) {
             needsSetup = false
         } else {
             needsSetup = nil
+            loadWatchdog = Task { [weak self] in
+                try? await Task.sleep(for: Self.loadTimeout)
+                guard !Task.isCancelled, let self, self.userId == userId, self.needsSetup == nil else { return }
+                Self.log.notice("Caricamento profilo lento: salto il setup per questo avvio")
+                self.needsSetup = false
+            }
         }
     }
 
@@ -135,14 +181,7 @@ final class ProfileAccount {
             return
         }
 
-        // Rete lenta: dopo qualche secondo si entra comunque nell'app.
-        let watchdog = Task { [weak self] in
-            try? await Task.sleep(for: Self.loadTimeout)
-            guard !Task.isCancelled, let self, self.userId == userId, self.needsSetup == nil else { return }
-            Self.log.notice("Caricamento profilo lento: salto il setup per questo avvio")
-            self.needsSetup = false
-        }
-        defer { watchdog.cancel() }
+        defer { loadWatchdog?.cancel() }
 
         do {
             let rows: [ProfileRow] = try await AppServices.errors.measure("profile.fetch", operation: "profile") {
@@ -165,6 +204,7 @@ final class ProfileAccount {
                 return
             }
             username = row.username ?? ""
+            saveSnapshot()
             if row.onboardedAt != nil {
                 Self.cacheOnboarded(userId)
                 needsSetup = false
@@ -178,16 +218,19 @@ final class ProfileAccount {
         }
     }
 
-    /// Legge solo la foto del proprio profilo (utente già a posto: `load` non rifà la query completa).
+    /// Legge nome e foto del proprio profilo (utente già a posto: `load` non rifà la query completa).
     func loadAvatar() async {
         guard let backend = SupabaseBackend.shared, let userId else { return }
         do {
             let rows: [AvatarRow] = try await backend.client.from("profiles")
-                .select("avatar_path, avatar_updated_at")
+                .select("username, avatar_path, avatar_updated_at")
                 .eq("id", value: userId)
                 .limit(1)
                 .execute().value
-            guard self.userId == userId, !isAvatarBusy, let row = rows.first else { return }
+            guard self.userId == userId, let row = rows.first else { return }
+            username = row.username ?? ""
+            saveSnapshot()
+            guard !isAvatarBusy else { return }
             applyAvatar(path: row.avatarPath, updatedAt: row.avatarUpdatedAt)
             importAccountAvatarIfNeeded()
         } catch {
@@ -199,6 +242,13 @@ final class ProfileAccount {
     private func applyAvatar(path: String?, updatedAt: String?) {
         avatarPath = path
         avatarUpdatedAt = updatedAt.flatMap(Self.parseDate)
+        saveSnapshot()
+    }
+
+    private func saveSnapshot() {
+        guard let userId else { return }
+        ProfileSnapshot(userId: userId, username: username, avatarPath: avatarPath,
+                        avatarUpdatedAt: avatarUpdatedAt).save()
     }
 
     // MARK: - Azioni
@@ -229,6 +279,7 @@ final class ProfileAccount {
                 .eq("id", value: userId)
                 .execute()
             username = value
+            saveSnapshot()
         } catch let error as PostgrestError {
             switch error.code {
             case "23505": throw ProfileAccountError.usernameTaken
@@ -296,6 +347,7 @@ final class ProfileAccount {
             guard self.userId == userId else { return }
             avatarPath = nil
             avatarUpdatedAt = version
+            saveSnapshot()
             AvatarCache.shared.removeAll(userId: userId)
             AppServices.analytics.track(.avatarUpdated(action: "removed"))
         } catch {
@@ -351,9 +403,11 @@ final class ProfileAccount {
             AppServices.errors.record(error, area: .profile, step: "avatar_upload")
             throw error
         }
+        AppServices.errors.metric(count: "avatar.step", attributes: ["step": "uploaded"])
         guard self.userId == userId else { return }
         avatarPath = path
         avatarUpdatedAt = version
+        saveSnapshot()
         // I byte appena caricati vanno subito in cache: nessun download.
         AvatarCache.shared.store(jpeg, for: AvatarRef(userId: userId, path: path, version: version))
     }
@@ -389,7 +443,7 @@ final class ProfileAccount {
 
     // MARK: - Cache locale degli utenti già a posto (solo id, nessun dato personale)
 
-    private static func isCachedOnboarded(_ id: String) -> Bool {
+    static func isCachedOnboarded(_ id: String) -> Bool {
         (UserDefaults.standard.stringArray(forKey: cacheKey) ?? []).contains(id)
     }
 

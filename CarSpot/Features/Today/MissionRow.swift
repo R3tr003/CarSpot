@@ -3,6 +3,8 @@ import SwiftUI
 /// Una missione con progresso e, se completata, il pulsante per riscattarla.
 struct MissionRow: View {
     let status: MissionStatus
+    /// Appena riscattata con un tocco: la spunta si disegna e "+N PE" sale e svanisce.
+    var celebrating = false
     var onClaim: () -> Void
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -14,36 +16,53 @@ struct MissionRow: View {
     private var tint: Color { status.done ? CSColor.success : CSColor.accent }
 
     var body: some View {
-        Group {
+        // Il trigger è `celebrating` stesso: parte nello stesso frame del riscatto, senza
+        // mostrare prima la spunta già piena. Quando torna false le chiavi sono quelle di riposo.
+        KeyframeAnimator(initialValue: ClaimMotion(), trigger: celebrating) { motion in
             if dynamicTypeSize.isAccessibilitySize {
                 // Testo molto grande: il pulsante va sotto, la colonna usa tutta la larghezza.
                 VStack(alignment: .leading, spacing: CSSpace.sm) {
                     HStack(alignment: .top, spacing: CSSpace.md) {
-                        icon
+                        icon(motion)
                         textColumn
                     }
-                    trailingView
+                    trailingView(motion)
                 }
             } else {
                 HStack(spacing: CSSpace.md) {
-                    icon
+                    icon(motion)
                     textColumn
-                    trailingView
+                    trailingView(motion)
                 }
             }
+        } keyframes: { _ in
+            claimKeyframes
         }
         .padding(CSSpace.md)
         .animation(reduceMotion ? nil : .smooth, value: status.claimed)
         .accessibilityElement(children: .contain)
     }
 
-    private var icon: some View {
+    /// Colore dell'icona da completare: la rarità per le missioni di rarità, altrimenti l'accento.
+    private var iconTint: Color { mission.rule.minRarity?.inkColor ?? CSColor.accent }
+
+    /// Da completare o da riscattare: l'icona della missione (verde se completata).
+    /// Riscattata: cerchio pieno e la spunta, che al riscatto si disegna.
+    private func icon(_ motion: ClaimMotion) -> some View {
         ZStack {
-            Circle().fill(CSColor.nested).frame(width: iconSize, height: iconSize)
-            Image(systemName: status.done ? "checkmark" : mission.icon)
-                .font(CSFont.title(16))
-                .foregroundStyle(status.done ? CSColor.success : CSColor.inkSecondary)
+            Circle().fill(status.claimed || status.done ? CSColor.success.opacity(0.16) : iconTint.opacity(0.16))
+            if status.claimed {
+                CheckShape()
+                    .trim(from: 0, to: reduceMotion ? 1 : motion.draw)
+                    .stroke(CSColor.success, style: StrokeStyle(lineWidth: iconSize * 0.06, lineCap: .round, lineJoin: .round))
+            } else {
+                Image(systemName: mission.icon)
+                    .font(CSFont.title(16))
+                    .foregroundStyle(status.done ? CSColor.success : iconTint)
+            }
         }
+        .frame(width: iconSize, height: iconSize)
+        .scaleEffect(reduceMotion ? 1 : motion.pop)
         .accessibilityHidden(true)
     }
 
@@ -57,9 +76,58 @@ struct MissionRow: View {
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
-    private var trailingView: some View {
+    private func trailingView(_ motion: ClaimMotion) -> some View {
         trailing
             .frame(minWidth: 64)
+            .overlay {
+                // "+N PE" statico: compare sopra "Fatto", sale e svanisce. Niente conteggio.
+                Text("+\(mission.reward) PE")
+                    .font(CSFont.numeric(15)).monospacedDigit()
+                    .foregroundStyle(CSColor.accent)
+                    .fixedSize()
+                    .offset(y: -14 + (reduceMotion ? 0 : motion.rise))
+                    .opacity(motion.floatOpacity)
+                    .allowsHitTesting(false)
+                    .accessibilityHidden(true)
+            }
+    }
+
+    // MARK: - Riscatto
+
+    private struct ClaimMotion {
+        var draw: CGFloat = 1
+        var pop: CGFloat = 1
+        var rise: CGFloat = 0
+        var floatOpacity: Double = 0
+    }
+
+    /// Ease-out deciso per ciò che entra o si disegna.
+    private static let strongOut = UnitCurve.bezier(startControlPoint: UnitPoint(x: 0.23, y: 1),
+                                                    endControlPoint: UnitPoint(x: 0.32, y: 1))
+
+    /// Conferma contenuta (~1 s): spunta 0,35 s, cerchio che si gonfia appena, "+N PE" che sale.
+    @KeyframesBuilder<ClaimMotion> private var claimKeyframes: some Keyframes<ClaimMotion> {
+        let on = celebrating
+        KeyframeTrack(\.draw) {
+            MoveKeyframe(on ? 0 : 1)
+            LinearKeyframe(on ? 0 : 1, duration: 0.08)
+            LinearKeyframe(1, duration: 0.35, timingCurve: Self.strongOut)
+        }
+        KeyframeTrack(\.pop) {
+            MoveKeyframe(1)
+            SpringKeyframe(on ? 1.1 : 1, duration: 0.16, spring: .snappy)
+            SpringKeyframe(1, duration: 0.4, spring: Spring(duration: 0.4, bounce: 0.1))
+        }
+        KeyframeTrack(\.rise) {
+            MoveKeyframe(0)
+            LinearKeyframe(on ? -26 : 0, duration: 1.0, timingCurve: Self.strongOut)
+        }
+        KeyframeTrack(\.floatOpacity) {
+            MoveKeyframe(0)
+            LinearKeyframe(on ? 1 : 0, duration: 0.15)
+            LinearKeyframe(on ? 1 : 0, duration: 0.45)
+            LinearKeyframe(0, duration: 0.4)
+        }
     }
 
     // MARK: - Titolo
@@ -142,7 +210,7 @@ struct MissionRow: View {
                             .accessibilityHidden(true)
                         Text(status.claimed ? "Badge ottenuto" : "Badge")
                     }
-                    .foregroundStyle(status.claimed ? CSColor.success : CSColor.accentWarm)
+                    .foregroundStyle(status.claimed ? CSColor.success : CSColor.accent)
                 }
                 if isCommunity && !status.claimed {
                     Text(untilText).foregroundStyle(CSColor.inkSecondary)
@@ -192,7 +260,7 @@ struct MissionRow: View {
         } else {
             VStack(spacing: CSSpace.xxs) {
                 Text("+\(mission.reward)").font(CSFont.numeric(15))
-                    .foregroundStyle(CSColor.accentWarm)
+                    .foregroundStyle(CSColor.accent)
                 Text("PE").font(CSFont.micro)
                     .foregroundStyle(CSColor.inkTertiary)
             }
@@ -205,5 +273,16 @@ struct MissionRow: View {
         mission.badgeId != nil
             ? String(localized: "Riscatta \(mission.title), \(mission.reward) punti esperienza e un badge")
             : String(localized: "Riscatta \(mission.title), \(mission.reward) punti esperienza")
+    }
+}
+
+/// Spunta disegnabile con `trim`.
+private struct CheckShape: Shape {
+    func path(in r: CGRect) -> Path {
+        var p = Path()
+        p.move(to: CGPoint(x: r.minX + r.width * 0.30, y: r.minY + r.height * 0.52))
+        p.addLine(to: CGPoint(x: r.minX + r.width * 0.44, y: r.minY + r.height * 0.66))
+        p.addLine(to: CGPoint(x: r.minX + r.width * 0.71, y: r.minY + r.height * 0.37))
+        return p
     }
 }

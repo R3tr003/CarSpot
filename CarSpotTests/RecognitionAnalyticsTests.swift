@@ -84,4 +84,17 @@ struct RecognitionAnalyticsTests {
         #expect(s.reviewsApproved == 1)
         #expect(s.firstResult == "top3")
     }
+
+    /// GA4 lascia `(not set)` le dimensioni che arrivano come numeri: vanno inviate come testo.
+    @Test @MainActor func dimensioniNumericheInviateComeTestoAGoogleAnalytics() {
+        let selected = GoogleAnalyticsService.parameters(for: .candidateSelected(
+            rank: 2, wasPreselected: true, changedSelection: false,
+            chosenConfidence: 40, top1Confidence: 70, sameMakeAsTop1: true))
+        #expect(selected["rank"] as? String == "2")
+        #expect(selected["top1_confidence"] as? String == "70")
+        #expect(selected["chosen_confidence"] as? Int == 40)   // metrica: resta numero
+        #expect(selected["was_preselected"] as? String == "true")
+        #expect(GoogleAnalyticsService.parameters(for: .levelUp(level: 6))["level"] as? String == "6")
+        #expect(GoogleAnalyticsService.parameters(for: .onboardingStepViewed(step: 3))["step"] as? String == "3")
+    }
 }

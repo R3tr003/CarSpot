@@ -33,39 +33,75 @@ actor CatalogImageLoader {
     nonisolated static func cachedImage(for url: URL, maxPixel: Int) -> UIImage? {
         memory.cache.object(forKey: cacheKey(url, maxPixel))
     }
-    private var inFlight: [String: Task<UIImage?, Never>] = [:]
+    /// Caricamento in corso e celle che lo aspettano: quando non ne resta nessuna si annulla.
+    private struct InFlight {
+        let id = UUID()
+        let task: Task<UIImage?, Never>
+        var waiters = 0
+    }
+    private var inFlight: [String: InFlight] = [:]
     /// Download falliti di recente (bucket ancora vuoto, offline): non si riprova a ogni cella.
     private var failures: [String: Date] = [:]
     private static let retryAfter: TimeInterval = 120
+    /// Scorrendo veloce le celle passano in un attimo: si scarica solo per quelle che restano.
+    private static let downloadDelay: Duration = .milliseconds(150)
 
     private let directory = URL.cachesDirectory.appending(path: "CatalogImages", directoryHint: .isDirectory)
 
     func image(for url: URL, maxPixel: Int) async -> UIImage? {
         let key = "\(url.absoluteString)#\(maxPixel)"
         if let hit = Self.cachedImage(for: url, maxPixel: maxPixel) { return hit }
-        if let task = inFlight[key] { return await task.value }
-        if let failed = failures[url.absoluteString], Date.now.timeIntervalSince(failed) < Self.retryAfter {
+        if inFlight[key] == nil,
+           let failed = failures[url.absoluteString], Date.now.timeIntervalSince(failed) < Self.retryAfter {
             return nil
         }
 
-        let task = Task { await self.load(url: url, maxPixel: maxPixel) }
-        inFlight[key] = task
-        let image = await task.value
-        inFlight[key] = nil
+        let current = inFlight[key] ?? start(key: key, url: url, maxPixel: maxPixel)
+        inFlight[key]?.waiters += 1
+        let id = current.id
+        return await withTaskCancellationHandler {
+            await current.task.value
+        } onCancel: {
+            Task { await self.abandon(key, id: id) }
+        }
+    }
+
+    private func start(key: String, url: URL, maxPixel: Int) -> InFlight {
+        let current = InFlight(task: Task {
+            let image = await self.load(url: url, maxPixel: maxPixel)
+            self.finish(key: key, url: url, maxPixel: maxPixel, image: image)
+            return image
+        })
+        inFlight[key] = current
+        return current
+    }
+
+    private func finish(key: String, url: URL, maxPixel: Int, image: UIImage?) {
         if let image {
             let cost = Int(image.size.width * image.scale * image.size.height * image.scale * 4)
             Self.memory.cache.setObject(image, forKey: Self.cacheKey(url, maxPixel), cost: cost)
-        } else {
-            failures[url.absoluteString] = .now
         }
-        return image
+        // Annullato: `abandon` l'ha già tolto. Non è un fallimento: al ritorno della cella si riprova.
+        guard !Task.isCancelled else { return }
+        inFlight[key] = nil
+        if image == nil { failures[url.absoluteString] = .now }
+    }
+
+    /// Una cella è uscita dallo schermo. L'id evita di toccare un caricamento più recente.
+    private func abandon(_ key: String, id: UUID) {
+        guard let current = inFlight[key], current.id == id else { return }
+        inFlight[key]?.waiters -= 1
+        guard inFlight[key]?.waiters == 0 else { return }
+        current.task.cancel()
+        inFlight[key] = nil
     }
 
     private func load(url: URL, maxPixel: Int) async -> UIImage? {
         let file = directory.appending(path: Self.fileName(for: url))
         var data = try? Data(contentsOf: file)
         if data == nil {
-            guard let downloaded = await Self.download(url) else { return nil }
+            try? await Task.sleep(for: Self.downloadDelay)
+            guard !Task.isCancelled, let downloaded = await Self.download(url) else { return nil }
             data = downloaded
             try? FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
             try? downloaded.write(to: file, options: .atomic)

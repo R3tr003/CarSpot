@@ -25,11 +25,12 @@ enum AnalyticsProfileSync {
         oldest.fetchLimit = 1
         let firstCapture = (try? context.fetch(oldest))?.first?.capturedAt
 
-        // Marca più catturata: solo il campo `make` (niente foto caricate).
+        // Marca più catturata: solo il campo `make` (niente foto caricate). A pari merito vince
+        // la prima in ordine alfabetico, così lo snapshot non cambia a ogni refresh.
         var makes = FetchDescriptor<StoredCard>()
         makes.propertiesToFetch = [\.make]
         let favoriteMake = Dictionary(grouping: (try? context.fetch(makes)) ?? [], by: \.make)
-            .max { $0.value.count < $1.value.count }?.key
+            .max { ($0.value.count, $1.key) < ($1.value.count, $0.key) }?.key
         let stats = RecognitionStats.snapshot
 
         analytics.updateProfile(AnalyticsProfile(

@@ -80,7 +80,7 @@ struct CatalogSearchTests {
 
     @Test func rarita() throws {
         let gto = try #require(index.baseVariant(ofModel: "ferrari-250-gto"))
-        // Stessa regola delle carte catturate.
-        #expect(index.catalogRarity(of: gto) == RarityEngine.assess(make: "Ferrari", model: "250 GTO", year: 1962).rarity)
+        // Stessa regola delle carte catturate: anno a metà produzione (1962–1964).
+        #expect(index.catalogRarity(of: gto) == RarityEngine.assess(make: "Ferrari", model: "250 GTO", year: 1963).rarity)
     }
 }

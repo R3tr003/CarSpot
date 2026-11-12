@@ -48,8 +48,11 @@ struct CaptureHistoryView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: CSSpace.md) {
                     SheetHeader(title: "Cattura")
-                    PrimaryButton(title: "Scatta una foto", icon: "camera.fill", action: onShoot)
-                    PendingReviewsSection(refreshToken: isCameraPresented)
+                    // Spaziatura 0: senza verifiche la sezione non occupa posto (ha il suo margine).
+                    VStack(alignment: .leading, spacing: 0) {
+                        PrimaryButton(title: "Scatta una foto", icon: "camera.fill", action: onShoot)
+                        PendingReviewsSection(refreshToken: isCameraPresented)
+                    }
                     if stored.isEmpty {
                         if sync?.isRestoring == true { historySkeleton } else { emptyState }
                     } else {
@@ -255,7 +258,7 @@ private struct HistoryRow: View {
                     Circle().fill(card.rarity.color).frame(width: Metrics.rarityDot, height: Metrics.rarityDot)
                     Text(card.rarity.displayName)
                         .font(CSFont.caption(12).weight(.bold))
-                        .foregroundStyle(card.rarity.color)
+                        .foregroundStyle(card.rarity.inkColor)
                 }
                 tag
             }

@@ -35,6 +35,17 @@ final class CameraController: NSObject {
     /// (`camera.ready`). Si azzera dopo la misura o se la fotocamera non è utilizzabile.
     private var openedAt: ContinuousClock.Instant?
 
+    /// Zoom come lo mostra l'app Fotocamera (0,5× ultra-grandangolo, 1× principale, 3×/5× tele).
+    private(set) var zoom: CGFloat = 1
+    /// Tasti rapidi: uno per obiettivo fisico, più il 2× digitale se manca il tele.
+    private(set) var zoomPresets: [CGFloat] = []
+    private var zoomRange: ClosedRange<CGFloat> = 1...1
+    /// Fattore AVFoundation = zoom mostrato / moltiplicatore (0,5 con l'ultra-grandangolo).
+    private var zoomMultiplier: CGFloat = 1
+    /// Oltre il 10× il ritaglio digitale è troppo impastato per riconoscere l'auto.
+    private static let maxDisplayZoom: CGFloat = 10
+    nonisolated(unsafe) private var device: AVCaptureDevice?
+
     var isAvailable: Bool { status == .ready }
 
     /// Idempotente e riavviabile: configura una sola volta, poi avvia solo la sessione.
@@ -71,8 +82,9 @@ final class CameraController: NSObject {
         }
 
         status = .configuring
-        if let dimensions = await configureSession() {
-            photoDimensions = dimensions
+        if let setup = await configureSession() {
+            photoDimensions = setup.dimensions
+            applyZoomSetup(setup)
             status = .ready
             start()
         } else {
@@ -90,8 +102,32 @@ final class CameraController: NSObject {
         AppServices.errors.metric(count: "camera.unavailable", attributes: ["reason": .string(reason)])
     }
 
-    /// Configura input/output. Ritorna le dimensioni di scatto scelte, `nil` se fallisce.
-    private func configureSession() async -> CMVideoDimensions? {
+    /// Dimensioni di scatto e geometria dello zoom lette in configurazione.
+    private struct Setup: Sendable {
+        var dimensions: CMVideoDimensions
+        var minFactor: CGFloat
+        var maxFactor: CGFloat
+        var multiplier: CGFloat
+        var switchOvers: [CGFloat]
+    }
+
+    /// La camera posteriore virtuale più completa: passa da sola tra gli obiettivi durante lo zoom.
+    private static func backCamera() -> AVCaptureDevice? {
+        for type: AVCaptureDevice.DeviceType in [.builtInTripleCamera, .builtInDualWideCamera,
+                                                  .builtInDualCamera, .builtInWideAngleCamera] {
+            if let device = AVCaptureDevice.default(type, for: .video, position: .back) { return device }
+        }
+        return nil
+    }
+
+    /// Configura input/output. Ritorna dimensioni e zoom, `nil` se fallisce.
+    private func configureSession() async -> Setup? {
+        guard let found = Self.backCamera() else {
+            cameraLog.error("Fotocamera posteriore assente")
+            return nil
+        }
+        device = found
+        nonisolated(unsafe) let device = found
         nonisolated(unsafe) let session = self.session
         nonisolated(unsafe) let photoOutput = self.photoOutput
         return await withCheckedContinuation { continuation in
@@ -100,10 +136,6 @@ final class CameraController: NSObject {
                 defer { session.commitConfiguration() }
                 session.sessionPreset = .photo
 
-                guard let device = AVCaptureDevice.default(.builtInWideAngleCamera, for: .video, position: .back) else {
-                    cameraLog.error("Fotocamera posteriore assente")
-                    continuation.resume(returning: nil); return
-                }
                 do {
                     let input = try AVCaptureDeviceInput(device: device)
                     guard session.canAddInput(input) else {
@@ -129,7 +161,64 @@ final class CameraController: NSObject {
                     cameraLog.info("Dimensioni di scatto: \(dimensions.width)x\(dimensions.height)")
                 }
                 photoOutput.maxPhotoQualityPrioritization = .speed
-                continuation.resume(returning: dimensions ?? CMVideoDimensions(width: 0, height: 0))
+
+                // La camera virtuale parte dall'obiettivo più largo: si apre sull'1× come l'app Fotocamera.
+                let multiplier = device.displayVideoZoomFactorMultiplier
+                let minFactor = device.minAvailableVideoZoomFactor
+                let maxFactor = device.maxAvailableVideoZoomFactor
+                do {
+                    try device.lockForConfiguration()
+                    device.videoZoomFactor = min(max(1 / multiplier, minFactor), maxFactor)
+                    device.unlockForConfiguration()
+                } catch {
+                    cameraLog.error("Zoom iniziale non impostato: \(error.localizedDescription)")
+                }
+                continuation.resume(returning: Setup(
+                    dimensions: dimensions ?? CMVideoDimensions(width: 0, height: 0),
+                    minFactor: minFactor, maxFactor: maxFactor, multiplier: multiplier,
+                    switchOvers: device.virtualDeviceSwitchOverVideoZoomFactors.map { CGFloat(truncating: $0) }))
+            }
+        }
+    }
+
+    private func applyZoomSetup(_ setup: Setup) {
+        zoomMultiplier = setup.multiplier
+        let lower = setup.minFactor * setup.multiplier
+        let upper = max(lower, min(setup.maxFactor * setup.multiplier, Self.maxDisplayZoom))
+        zoomRange = lower...upper
+        zoom = min(max(1, lower), upper)
+        zoomPresets = Self.presets(lower: lower, upper: upper,
+                                   lenses: setup.switchOvers.map { $0 * setup.multiplier })
+    }
+
+    /// 0,5× (se c'è), 1×, un tasto per ogni tele; 2× digitale se l'ultimo obiettivo è sotto il 2×.
+    nonisolated static func presets(lower: CGFloat, upper: CGFloat, lenses: [CGFloat]) -> [CGFloat] {
+        var values = [lower, 1] + lenses
+        if (values.max() ?? 1) < 2 { values.append(2) }
+        let rounded = values.map { ($0 * 10).rounded() / 10 }.filter { $0 >= lower - 0.01 && $0 <= upper + 0.01 }
+        return Array(Set(rounded)).sorted()
+    }
+
+    /// Zoom in unità mostrate. `ramp` per i tasti (passaggio morbido), diretto per il pizzico.
+    func setZoom(_ value: CGFloat, ramp: Bool = false) {
+        guard status == .ready, let device else { return }
+        let clamped = min(max(value, zoomRange.lowerBound), zoomRange.upperBound)
+        guard clamped != zoom || ramp else { return }
+        zoom = clamped
+        let factor = clamped / zoomMultiplier
+        nonisolated(unsafe) let unsafeDevice = device
+        sessionQueue.async {
+            do {
+                try unsafeDevice.lockForConfiguration()
+                if ramp {
+                    unsafeDevice.ramp(toVideoZoomFactor: factor, withRate: 8)
+                } else {
+                    unsafeDevice.cancelVideoZoomRamp()
+                    unsafeDevice.videoZoomFactor = factor
+                }
+                unsafeDevice.unlockForConfiguration()
+            } catch {
+                cameraLog.error("Zoom non impostato: \(error.localizedDescription)")
             }
         }
     }

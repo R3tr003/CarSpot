@@ -60,4 +60,38 @@ struct CatalogSnapshotTests {
         #expect(snapshot.models.allSatisfy { m in snapshot.makes.contains { $0.id == m.makeId } })
         #expect(snapshot.variants.allSatisfy { v in snapshot.models.contains { $0.id == v.modelId } })
     }
+
+    @Test func schedeFacoltative() throws {
+        #expect(try CatalogSnapshot.decode(Data(Self.json.utf8)).details == nil)
+
+        // Le chiavi assenti sono nil, gli array obbligatori ci sono sempre (come li scrive export.py).
+        var object = try #require(JSONSerialization.jsonObject(with: Data(Self.json.utf8)) as? [String: Any])
+        object["details"] = [[
+            "modelId": "fiat-panda", "segment": "A", "powertrains": ["petrol", "hybrid"], "powerKwMin": 51,
+            "accelerationS": 14.5, "builtIn": ["IT", "PL"], "dataQuality": "verified",
+            "generations": [["name": "Panda III", "code": "319", "yearStart": 2011]],
+            "descriptionIt": "Citycar.", "updatedAt": "2026-10-26T08:00:00Z",
+        ]]
+        let snapshot = try CatalogSnapshot.decode(JSONSerialization.data(withJSONObject: object))
+        let details = try #require(snapshot.details?.first)
+        #expect(details.segment == .a)
+        #expect(details.powertrains == [.petrol, .hybrid])
+        #expect(details.powerKwMax == nil)
+        #expect(details.accelerationS == 14.5)
+        #expect(details.generations.first?.code == "319")
+        #expect(details.generations.first?.yearEnd == nil)
+        #expect(details.description(for: "en") == "Citycar.")
+        #expect(snapshot.newestUpdate == CatalogJSON.parseDate("2026-10-26T08:00:00Z"))
+        #expect(CatalogIndex(snapshot).details(ofModel: "fiat-panda") == details)
+    }
+
+    @Test func bundleContieneLeSchede() throws {
+        let snapshot = try CatalogSnapshot.bundled()
+        let details = try #require(snapshot.details)
+        let modelIds = Set(snapshot.models.map(\.id))
+        #expect(details.count >= 400)
+        #expect(details.allSatisfy { modelIds.contains($0.modelId) })
+        #expect(Set(details.map(\.modelId)).count == details.count)
+        #expect(details.allSatisfy { ["verified", "estimated"].contains($0.dataQuality) })
+    }
 }

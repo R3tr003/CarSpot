@@ -8,18 +8,19 @@ enum PhotoBackdrop {
     static let dim = 0.7
 }
 
-/// Il momento dopo il salvataggio: la foto scattata (già anonimizzata) vola dentro la carta,
-/// la rarità si legge dal materiale, una sola vibrazione all'atterraggio. Si inclina col dito
+/// Il momento dopo il salvataggio: sopra la foto sfocata (lo sfondo di `CaptureView`) sale la
+/// carta con l'immagine del catalogo del modello (la foto scattata resta in "Il tuo scatto"),
+/// la rarità si legge dal materiale, una sola vibrazione all'arrivo. Si inclina col dito
 /// (resistenza elastica oltre ~16°) e, su device, col giroscopio.
 ///
-/// Sequenza (ms dall'apparizione): 120 parte il volo (molla senza rimbalzo, 560) · 680
-/// atterraggio + vibrazione (+ auto‑inclinazione da Rara in su) · 770 pila dei doppioni ·
+/// Sequenza (ms dall'apparizione): 120 la carta sale (molla senza rimbalzo, 560) · 680
+/// arrivo + vibrazione (+ auto‑inclinazione da Rara in su) · 770 pila dei doppioni ·
 /// 880 nota nuova/doppione · 1040 ricompensa e azioni · 1290 avanza la barra del livello.
-/// Tocco sullo sfondo = stato finale. Riduci movimento: solo dissolvenze, niente volo né
+/// Tocco sullo sfondo = stato finale. Riduci movimento: solo dissolvenze, niente salita né
 /// inclinazione (la vibrazione resta).
 struct CardRevealView: View {
     let card: SpotCard
-    /// Foto già anonimizzata, mai l'originale.
+    /// Non più usata: la foto resta nello sfondo di `CaptureView`, la carta mostra il catalogo.
     let photo: UIImage?
     let info: RevealInfo
     var onAnother: () -> Void
@@ -29,8 +30,7 @@ struct CardRevealView: View {
     @Environment(\.accessibilityVoiceOverEnabled) private var voiceOver
     @Environment(\.dynamicTypeSize) private var typeSize
 
-    @State private var flight = 0.0            // 0 = foto a schermo intero, 1 = nella finestra della carta
-    @State private var flyVisible = true
+    @State private var rise = 0.0             // 0 = carta più in basso e piccola, 1 = al suo posto
     @State private var cardShown = false
     @State private var cardSettled = false     // scala 0,97 → 1
     @State private var ghostsShown = false
@@ -46,6 +46,8 @@ struct CardRevealView: View {
     @State private var bottomHeight: CGFloat = 230
     /// Per le statistiche: quanto resta a schermo il reveal e se viene saltato.
     @State private var shownAt = Date.now
+    /// Modello del catalogo sulla carta, calcolato una volta (il `body` gira a 60 Hz col giroscopio).
+    @State private var catalog: CardCatalogInfo?
 
     init(card: SpotCard, photo: UIImage?, info: RevealInfo,
          onAnother: @escaping () -> Void, onDone: @escaping () -> Void) {
@@ -56,6 +58,9 @@ struct CardRevealView: View {
         self.onDone = onDone
         // Se sale di livello la barra riparte da zero e arriva al punto raggiunto.
         _barFraction = State(initialValue: info.levelAfter > info.levelBefore ? 0 : info.fractionBefore)
+        _catalog = State(initialValue: CatalogStore.shared.matcher.flatMap {
+            CardCatalogInfo.resolve(make: card.make, model: card.model, year: card.year, matcher: $0)
+        })
     }
 
     // MARK: Costanti di motion
@@ -64,7 +69,7 @@ struct CardRevealView: View {
     private static func out(_ duration: Double) -> Animation {
         .timingCurve(0.22, 1, 0.36, 1, duration: duration)
     }
-    private static let flightSpring = Animation.spring(duration: 0.56, bounce: 0)
+    private static let riseSpring = Animation.spring(duration: 0.56, bounce: 0)
     /// Inclinazione automatica all'atterraggio, in gradi, solo da Rara in su.
     private var autoTilt: Double {
         guard !info.isRepeat else { return 0 }
@@ -104,12 +109,6 @@ struct CardRevealView: View {
                 .padding(.bottom, m.bottomPad)
                 .onGeometryChange(for: CGFloat.self) { $0.size.height.rounded(.up) } action: { bottomHeight = $0 }
                 .frame(maxHeight: .infinity, alignment: .bottom)
-
-                if let photo, flyVisible {
-                    FlyingPhoto(image: photo, from: m.screen, to: m.window, progress: flight)
-                        .allowsHitTesting(false)
-                        .accessibilityHidden(true)
-                }
             }
             .frame(width: geo.size.width, height: geo.size.height)
             .contentShape(Rectangle())
@@ -141,14 +140,17 @@ struct CardRevealView: View {
                 ghost(m, index: 2)
                 ghost(m, index: 1)
             }
-            SpotCardView(card: card,
+            // Carta piccola (schermi bassi): meno dati, immagine più grande.
+            SpotCardView(card: card, catalog: catalog,
                          roll: max(-1, min(1, tilt.x / CardTilt.limit)),
                          pitch: max(-1, min(1, tilt.y / CardTilt.limit)),
+                         density: m.cardRect.width < 220 ? .medium : .full,
                          copies: info.isRepeat ? 1 : info.copyNumber)
                 .frame(width: m.cardRect.width, height: m.cardRect.height)
         }
         .frame(width: m.cardRect.width, height: m.cardRect.height)
-        .scaleEffect(cardSettled || reduceMotion ? 1 : 0.97)
+        .scaleEffect(reduceMotion ? 1 : (cardSettled ? 1 : 0.97) * (0.86 + 0.14 * rise))
+        .offset(y: reduceMotion ? 0 : (1 - rise) * 60)
         .opacity(cardShown ? 1 : 0)
         .rotation3DEffect(.degrees(tilt.x), axis: (x: 0, y: 1, z: 0), perspective: 0.55)
         .rotation3DEffect(.degrees(tilt.y), axis: (x: 1, y: 0, z: 0), perspective: 0.55)
@@ -170,8 +172,9 @@ struct CardRevealView: View {
         let shape = RoundedRectangle(cornerRadius: CSRadius.card, style: .continuous)
         let step = CGFloat(index)
         return shape
-            .fill(CSColor.hero)
-            .overlay { shape.strokeBorder(card.rarity.color.opacity(0.3), lineWidth: 1) }
+            // Stesso fondo pastello della carta: la pila sembra di carte vere.
+            .fill(card.rarity.cardSurface)
+            .overlay { shape.strokeBorder(card.rarity.color.opacity(0.6), lineWidth: 1) }
             .frame(width: m.cardRect.width, height: m.cardRect.height)
             .opacity(ghostsShown ? (index == 1 ? 1 : 0.7) : 0)
             // Con Riduci movimento la posizione finale è fissa e cambia solo l'opacità.
@@ -241,7 +244,7 @@ struct CardRevealView: View {
                 if info.xpGained > 0 {
                     Text("+\(info.xpGained) PE")
                         .font(CSFont.numeric(15))
-                        .foregroundStyle(CSColor.accentWarm)
+                        .foregroundStyle(CSColor.accent)
                 } else {
                     Text("Nessun punto per questa copia")
                         .font(CSFont.caption(13))
@@ -286,10 +289,10 @@ struct CardRevealView: View {
             return true
         }
 
-        if reduceMotion || photo == nil {
-            // Solo dissolvenze: la carta compare con la foto già dentro.
+        if reduceMotion {
+            // Solo dissolvenze: la carta compare già al suo posto.
             withAnimation(.easeOut(duration: 0.25)) {
-                flight = 1; flyVisible = false; cardShown = true; cardSettled = true
+                rise = 1; cardShown = true; cardSettled = true
             }
             guard await wait(250) else { return }
             landed += 1
@@ -303,15 +306,14 @@ struct CardRevealView: View {
             return
         }
 
-        // 1. Volo: la foto a schermo intero si rimpicciolisce nella finestra della carta.
+        // 1. La carta sale dal basso sopra la foto sfocata e si posa.
         guard await wait(120) else { return }
-        withAnimation(Self.flightSpring) { flight = 1; cardSettled = true }
-        withAnimation(.easeOut(duration: 0.26).delay(0.22)) { cardShown = true }
+        withAnimation(Self.riseSpring) { rise = 1; cardSettled = true }
+        withAnimation(.easeOut(duration: 0.22)) { cardShown = true }
 
-        // 2. Atterraggio: vibrazione unica, la foto passa alla carta, la carta prende luce.
+        // 2. Arrivo: vibrazione unica, la carta prende luce.
         guard await wait(680) else { return }
         landed += 1
-        withAnimation(.easeOut(duration: 0.12)) { flyVisible = false }
         if autoTilt > 0 { tilt.setAuto(x: autoTilt, y: -autoTilt * 0.45) }
 
         if info.isDuplicate {
@@ -337,7 +339,7 @@ struct CardRevealView: View {
     private func finish() {
         if landed == 0 { landed += 1 }   // la vibrazione unica c'è comunque
         withAnimation(.easeOut(duration: 0.15)) {
-            flight = 1; flyVisible = false; cardShown = true; cardSettled = true
+            rise = 1; cardShown = true; cardSettled = true
             ghostsShown = info.isDuplicate; noteShown = true; footerShown = true
             barFraction = info.fractionAfter
         }
@@ -365,21 +367,14 @@ struct CardRevealView: View {
 // MARK: - Geometria
 
 /// Misure del layout. La carta occupa lo spazio tra la barra in alto e il blocco in basso (nota,
-/// ricompensa, bottoni), la cui altezza è misurata: i bottoni restano sempre raggiungibili. La
-/// finestra foto è una stima della posizione di `CardPhoto` dentro `SpotCardView` (96 pt, centrata
-/// tra intestazione e piè): il volo si chiude con una dissolvenza di 120 ms che copre scarti di
-/// qualche punto.
+/// ricompensa, bottoni), la cui altezza è misurata: i bottoni restano sempre raggiungibili.
 private struct Metrics {
     static let cardAspect: CGFloat = 0.7          // come SpotCardView
-    static let windowHeight: CGFloat = 96         // altezza massima di CardPhoto
 
-    let screen: CGRect
     let bottomPad: CGFloat
     let cardRect: CGRect
-    let window: CGRect
 
     init(size: CGSize, insets: EdgeInsets, bottomHeight: CGFloat) {
-        screen = CGRect(origin: .zero, size: size)
         // Sotto la barra in alto (titolo + X) della cattura.
         let top = insets.top + CSSpace.lg + CSSize.minTap + CSSpace.md
         bottomPad = max(insets.bottom, CSSpace.md) + CSSpace.sm
@@ -389,43 +384,6 @@ private struct Metrics {
         // Centrata nello spazio libero (mai sotto la barra in alto).
         let y = top + max(0, (available - height) / 2)
         cardRect = CGRect(x: (size.width - width) / 2, y: y, width: width, height: height)
-        window = CGRect(x: cardRect.minX + CSSpace.md,
-                        y: cardRect.midY + 16 - Self.windowHeight / 2,
-                        width: width - CSSpace.md * 2,
-                        height: Self.windowHeight)
-    }
-}
-
-// MARK: - Foto che vola
-
-/// La foto anonimizzata che passa dallo schermo intero (scurita e sfocata come lo sfondo di
-/// `CaptureView`) alla finestra della carta (nitida, angoli del riquadro foto). `progress`
-/// è animabile: ogni fotogramma ricalcola cornice, sfocatura e velo.
-private nonisolated struct FlyingPhoto: View, Animatable {
-    let image: UIImage
-    let from: CGRect
-    let to: CGRect
-    var progress: Double
-
-    var animatableData: Double {
-        get { progress }
-        set { progress = newValue }
-    }
-
-    private func lerp(_ a: CGFloat, _ b: CGFloat) -> CGFloat { a + (b - a) * CGFloat(progress) }
-
-    var body: some View {
-        let rect = CGRect(x: lerp(from.minX, to.minX), y: lerp(from.minY, to.minY),
-                          width: lerp(from.width, to.width), height: lerp(from.height, to.height))
-        Image(uiImage: image)
-            .resizable()
-            .scaledToFill()
-            .frame(width: rect.width, height: rect.height)
-            .clipped()
-            .blur(radius: PhotoBackdrop.blur * (1 - progress), opaque: true)
-            .overlay(Color.black.opacity(PhotoBackdrop.dim * (1 - progress)))
-            .clipShape(RoundedRectangle(cornerRadius: lerp(0, CSRadius.sm), style: .continuous))
-            .position(x: rect.midX, y: rect.midY)
     }
 }
 
@@ -560,7 +518,7 @@ private final class DisplayLinkProxy: NSObject {
 
 #Preview {
     ZStack {
-        Color.black.ignoresSafeArea()
+        CSColor.base.ignoresSafeArea()
         CardRevealView(
             card: SpotCard.sample[1], photo: nil,
             info: RevealInfo(isRepeat: false, copyNumber: 3, cardNumber: 13, isNewMake: false,

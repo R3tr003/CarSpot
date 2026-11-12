@@ -16,8 +16,12 @@ enum CSRadius {
     static let md: CGFloat = 22
     static let lg: CGFloat = 30
     static let card: CGFloat = 28
+    /// Foto dentro la carta: concentrica (28 − 16 di padding; compatta 22 − 10).
+    static let cardPhoto: CGFloat = 12
     /// Superfici di contenuto (`Surface`); gli elementi annidati scendono (10, 8).
     static let surface: CGFloat = 20
+    /// Riquadri dentro una `Surface` (20 − 16 di padding, con un minimo leggibile).
+    static let nested: CGFloat = 8
     static let pill: CGFloat = 999
 }
 

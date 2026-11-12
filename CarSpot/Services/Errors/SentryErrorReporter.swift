@@ -24,12 +24,11 @@ final class SentryErrorReporter: ErrorReporting {
     /// Profiling legato alle transazioni: tutte le sessioni in debug, una su dieci in produzione.
     private static let profileSessionSampleRateDebug: Float = 1.0
     private static let profileSessionSampleRateRelease: Float = 0.1
-    /// Session Replay: tutte le sessioni in debug (con un errore si invia sempre il buffer
-    /// degli ultimi secondi). In produzione SPENTO finché il mascheramento di testo e foto
-    /// non è verificato su iOS 26/27 con `-replayMaskPreview YES` (le foto hanno targhe).
-    private static let replaySessionSampleRateDebug: Float = 1.0
+    /// Session Replay: in debug solo con `-sentryReplay YES`, perché la cattura sul main
+    /// thread falsa le prove di fluidità sul telefono. In produzione SPENTO finché il
+    /// mascheramento di testo e foto non è verificato su iOS 26/27 con
+    /// `-replayMaskPreview YES` (le foto hanno targhe).
     private static let replaySessionSampleRateRelease: Float = 0
-    private static let replayOnErrorSampleRateDebug: Float = 1.0
     private static let replayOnErrorSampleRateRelease: Float = 0
 
     /// Span in corso nella catena di task corrente: i `measure` annidati diventano figli.
@@ -258,8 +257,9 @@ final class SentryErrorReporter: ErrorReporting {
     private static func configureSessionReplay(_ options: Options) {
         let replay = options.sessionReplay
         #if DEBUG
-        replay.sessionSampleRate = replaySessionSampleRateDebug
-        replay.onErrorSampleRate = replayOnErrorSampleRateDebug
+        let debugRate: Float = UserDefaults.standard.bool(forKey: "sentryReplay") ? 1 : 0
+        replay.sessionSampleRate = debugRate
+        replay.onErrorSampleRate = debugRate
         #else
         replay.sessionSampleRate = replaySessionSampleRateRelease
         replay.onErrorSampleRate = replayOnErrorSampleRateRelease

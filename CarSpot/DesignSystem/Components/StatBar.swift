@@ -22,12 +22,10 @@ struct StatBar: View {
                 Text(valueText ?? "\(clamped)")
                     .font(CSFont.numeric(15))
                     .foregroundStyle(CSColor.ink)
-                    .contentTransition(.numericText())
-                    .animation(.smooth, value: value)
             }
             GeometryReader { geo in
                 ZStack(alignment: .leading) {
-                    Capsule().fill(.white.opacity(0.08))
+                    Capsule().fill(CSColor.hairline)
                     // Riempimento piatto, senza alone.
                     Capsule()
                         .fill(tint)

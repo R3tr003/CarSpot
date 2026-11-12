@@ -7,6 +7,7 @@ struct CarSpotApp: App {
     let container: ModelContainer
     /// Sync cloud; senza Supabase+Clerk configurati è spento (`store == nil`).
     let sync: SyncService
+    @AppStorage(AppAppearance.storageKey) private var appearance = AppAppearance.dark
 
     init() {
         // Report crash prima di tutto il resto, ma solo col consenso statistiche.
@@ -31,7 +32,7 @@ struct CarSpotApp: App {
     var body: some Scene {
         WindowGroup {
             RootGate()
-                .preferredColorScheme(.dark)
+                .preferredColorScheme(appearance.colorScheme)
                 .tint(CSColor.accent)
                 .environment(sync)
                 .task {

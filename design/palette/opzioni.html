@@ -1,0 +1,429 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CarSpot · Palette</title>
+<style>
+  :root { color-scheme: dark; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; }
+  body {
+    font-family: -apple-system, "SF Pro Text", "SF Pro", system-ui, sans-serif;
+    background: var(--base); color: var(--ink);
+    -webkit-font-smoothing: antialiased;
+    transition: background-color .25s ease-out, color .25s ease-out;
+  }
+  ::selection { background: var(--accent); color: var(--onAccent); }
+  button { font: inherit; }
+  :focus-visible { outline: 2px solid var(--accentText); outline-offset: 2px; }
+
+  .wrap { max-width: 1120px; margin: 0 auto; padding: 28px 16px 64px; }
+  h1.page { font-size: 28px; font-weight: 700; letter-spacing: -0.02em; margin: 0 0 6px; }
+  .lede { color: var(--ink2); margin: 0 0 22px; max-width: 64ch; line-height: 1.45; font-size: 15px; }
+
+  .controls { display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: center; margin-bottom: 20px;
+    position: sticky; top: 0; z-index: 5; padding: 10px 0; background: var(--base); }
+  .seg { display: inline-flex; background: var(--group); border-radius: 999px; padding: 3px; gap: 2px; }
+  .seg button { border: 0; background: transparent; color: var(--ink2); padding: 0 14px; min-height: 40px;
+    border-radius: 999px; cursor: pointer; font-size: 14px; font-weight: 600; }
+  .seg button[aria-pressed="true"] { background: var(--hero); color: var(--ink); box-shadow: 0 1px 3px rgba(0,0,0,.18); }
+
+  .dirhead { display: grid; gap: 6px; margin: 4px 0 18px; }
+  .dirhead h2 { margin: 0; font-size: 22px; letter-spacing: -0.01em; }
+  .dirhead p { margin: 0; color: var(--ink2); max-width: 70ch; line-height: 1.45; font-size: 15px; }
+  .warn { color: var(--danger); font-weight: 600; }
+
+  .phones { display: flex; gap: 22px; flex-wrap: wrap; justify-content: center; margin-bottom: 36px; }
+  .phonebox { display: grid; gap: 8px; justify-items: center; }
+  .phonebox figcaption { font-size: 13px; color: var(--ink2); font-weight: 600; }
+
+  /* ---------- Telefono ---------- */
+  .phone { width: 300px; height: 630px; border-radius: 46px; position: relative; overflow: hidden;
+    background: var(--base); box-shadow: 0 0 0 9px #1d1d1f, 0 0 0 10px #3a3a3c, 0 24px 48px rgba(0,0,0,.35);
+    font-size: 13px; color: var(--ink); isolation: isolate; }
+  .status { height: 40px; display: flex; align-items: flex-end; padding: 0 26px 6px; font-weight: 600; font-size: 13px; }
+  .sheet { position: absolute; left: 0; right: 0; bottom: 0; background: var(--panel);
+    border-radius: 30px 30px 0 0; padding: 8px 14px 96px; }
+  .grab { width: 36px; height: 5px; border-radius: 3px; background: var(--ink3); opacity: .45; margin: 0 auto 10px; }
+  .hdr { display: flex; align-items: center; justify-content: space-between; margin: 2px 2px 12px; }
+  .hdr h3 { margin: 0; font-size: 26px; font-weight: 700; letter-spacing: -0.02em; }
+  .avatar { width: 34px; height: 34px; border-radius: 50%; background: var(--accent); color: var(--onAccent);
+    display: grid; place-items: center; font-weight: 700; font-size: 15px; }
+
+  .surface { background: var(--group); border-radius: 18px; }
+  .hero { background: var(--hero); border-radius: 18px; box-shadow: 0 8px 20px rgba(0,0,0,var(--heroShadow)); }
+  .kpi { display: grid; grid-template-columns: repeat(3, 1fr); padding: 10px 0; margin-bottom: 10px; }
+  .kpi div { padding: 0 12px; display: grid; gap: 2px; }
+  .kpi div + div { border-left: 1px solid var(--divider); }
+  .kpi small { color: var(--ink2); font-size: 11px; font-weight: 600; }
+  .kpi b { font: 700 20px/1.1 ui-rounded, "SF Pro Rounded", -apple-system, sans-serif; font-variant-numeric: tabular-nums; }
+
+  .chips { display: flex; gap: 6px; margin-bottom: 10px; overflow: hidden; }
+  .chip { flex: none; display: inline-flex; align-items: center; gap: 5px; height: 30px; padding: 0 10px;
+    border-radius: 999px; background: var(--nested); color: var(--ink2); font-size: 12px; font-weight: 600; }
+  .chip.on { background: var(--accent); color: var(--onAccent); }
+  .chip i, .dot { width: 7px; height: 7px; border-radius: 50%; display: inline-block; flex: none; }
+  .chip em { font-style: normal; font-variant-numeric: tabular-nums; opacity: .8; }
+
+  /* ---------- Carta ---------- */
+  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .card { position: relative; aspect-ratio: .7; border-radius: 20px; padding: 10px; display: flex; flex-direction: column;
+    color: var(--cink); box-shadow: 0 6px 14px rgba(0,0,0,var(--cardShadow)); overflow: hidden; }
+  .card::after { content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none;
+    border: var(--bw) solid var(--rc); opacity: var(--bo); }
+  .card.leggendaria::before { content: ""; position: absolute; inset: 0; pointer-events: none;
+    background: linear-gradient(180deg, rgba(255,255,255,.16), transparent 40%); }
+  .c-make { font-size: 10.5px; font-weight: 600; color: var(--cink2); font-variant: small-caps; letter-spacing: .01em; }
+  .c-model { font-size: 14px; font-weight: 650; line-height: 1.15; margin-top: 1px; }
+  .c-img { flex: 1; display: grid; place-items: center; min-height: 0; }
+  .c-img svg { width: 108%; height: auto; }
+  .c-stats { font: 700 11px/1 ui-rounded, "SF Pro Rounded", -apple-system, sans-serif; font-variant-numeric: tabular-nums; color: var(--cink); margin-bottom: 7px; }
+  .c-foot { display: flex; align-items: center; gap: 5px; font-size: 11px; font-weight: 700; color: var(--ri); }
+
+  /* ---------- Tab bar (vetro: approssimato con backdrop-filter) ---------- */
+  .tabbar { position: absolute; left: 14px; right: 14px; bottom: 22px; height: 60px; display: flex; gap: 8px; align-items: center; z-index: 3; }
+  .tabs { flex: 1; height: 60px; border-radius: 30px; display: flex; justify-content: space-around; align-items: center;
+    background: var(--glass); backdrop-filter: blur(18px) saturate(1.6); -webkit-backdrop-filter: blur(18px) saturate(1.6);
+    box-shadow: inset 0 0 0 .5px var(--glassEdge), 0 6px 18px rgba(0,0,0,.18); }
+  .tab { display: grid; justify-items: center; gap: 2px; font-size: 10px; font-weight: 600; color: var(--ink2); }
+  .tab.on { color: var(--accentText); }
+  .tab svg { width: 22px; height: 22px; }
+  .cap { width: 60px; height: 60px; border-radius: 50%; display: grid; place-items: center; color: var(--ink);
+    background: var(--glass); backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px);
+    box-shadow: inset 0 0 0 .5px var(--glassEdge), 0 6px 18px rgba(0,0,0,.18); }
+
+  /* ---------- Mappa ---------- */
+  .map { position: absolute; inset: 0; background: var(--mapLand); }
+  .map svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .pin { position: absolute; width: 38px; height: 38px; border-radius: 50%; border: 3px solid var(--pc);
+    background: var(--pf); display: grid; place-items: center; box-shadow: 0 4px 10px rgba(0,0,0,.3); z-index: 1; }
+  .pin svg { width: 26px; }
+  .me { position: absolute; width: 16px; height: 16px; border-radius: 50%; background: var(--accent);
+    border: 3px solid #fff; box-shadow: 0 2px 6px rgba(0,0,0,.3); }
+  .segctl { display: grid; grid-template-columns: 1fr 1fr; background: var(--nested); border-radius: 999px; padding: 3px; margin-bottom: 10px; }
+  .segctl span { text-align: center; padding: 7px 0; border-radius: 999px; font-weight: 600; color: var(--ink2); font-size: 12px; }
+  .segctl span.on { background: var(--hero); color: var(--ink); box-shadow: 0 1px 3px rgba(0,0,0,.15); }
+  .note { color: var(--ink2); margin: 0 2px 10px; font-size: 12.5px; line-height: 1.35; }
+  .row { display: flex; align-items: center; gap: 10px; padding: 10px 12px; }
+  .row + .row { border-top: 1px solid var(--divider); }
+  .ico { width: 36px; height: 36px; border-radius: 10px; background: var(--nested); display: grid; place-items: center; flex: none; }
+  .ico svg { width: 18px; height: 18px; }
+  .rt { flex: 1; min-width: 0; display: grid; gap: 2px; }
+  .rt b { font-size: 13.5px; font-weight: 600; }
+  .rt small { color: var(--ink2); font-size: 11.5px; font-variant-numeric: tabular-nums; }
+  .chev { color: var(--ink3); }
+
+  /* ---------- Oggi ---------- */
+  .lvl { padding: 14px; margin-bottom: 12px; display: grid; gap: 10px; }
+  .lvl .top { display: flex; align-items: flex-end; justify-content: space-between; }
+  .lvl small { color: var(--ink2); font-weight: 600; font-size: 12px; }
+  .lvl .num { font: 700 40px/1 ui-rounded, "SF Pro Rounded", -apple-system, sans-serif; font-variant-numeric: tabular-nums; }
+  .lvl .pe { font: 700 15px/1 ui-rounded, "SF Pro Rounded", -apple-system, sans-serif; color: var(--accentText); font-variant-numeric: tabular-nums; }
+  .bar { height: 7px; border-radius: 4px; background: var(--nested); overflow: hidden; }
+  .bar i { display: block; height: 100%; border-radius: 4px; background: var(--accent); }
+  .streak { display: flex; align-items: center; gap: 6px; color: var(--ink2); font-size: 12px; }
+  .streak b { color: var(--ink); }
+  .period { display: grid; grid-template-columns: repeat(3, 1fr); background: var(--group); border-radius: 999px; padding: 3px; margin-bottom: 10px; }
+  .period span { text-align: center; padding: 7px 0; border-radius: 999px; font-weight: 600; font-size: 12px; color: var(--ink2); }
+  .period span.on { background: var(--hero); color: var(--ink); box-shadow: 0 1px 3px rgba(0,0,0,.15); }
+  .eyeb { display: flex; justify-content: space-between; color: var(--ink2); font-weight: 600; font-size: 12px; margin: 0 4px 6px; font-variant-numeric: tabular-nums; }
+  .mrow { display: grid; grid-template-columns: 36px 1fr auto; gap: 10px; align-items: center; padding: 10px 12px; }
+  .mrow + .mrow { border-top: 1px solid var(--divider); }
+  .mrow .bar { height: 5px; margin-top: 6px; }
+  .claim { background: var(--accent); color: var(--onAccent); border-radius: 999px; padding: 7px 12px; font-weight: 700; font-size: 12px; }
+  .done { color: var(--ink2); font-size: 12px; font-variant-numeric: tabular-nums; }
+
+  /* ---------- Tabelle ---------- */
+  .cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 18px; margin-bottom: 28px; }
+  .panelbox { background: var(--group); border-radius: 18px; padding: 14px 16px; }
+  .panelbox h4 { margin: 0 0 10px; font-size: 15px; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; font-variant-numeric: tabular-nums; }
+  th { text-align: left; color: var(--ink2); font-weight: 600; font-size: 12px; padding: 4px 6px 6px 0; }
+  td { padding: 5px 6px 5px 0; border-top: 1px solid var(--divider); vertical-align: middle; }
+  td code { font: 12px ui-monospace, "SF Mono", Menlo, monospace; }
+  .sw { display: inline-block; width: 16px; height: 16px; border-radius: 5px; vertical-align: -3px; margin-right: 6px;
+    box-shadow: inset 0 0 0 1px rgba(127,127,127,.35); }
+  .ok { color: var(--success); font-weight: 700; }
+  .ko { color: var(--danger); font-weight: 700; }
+  .fine { color: var(--ink2); font-size: 13px; line-height: 1.45; max-width: 75ch; }
+  .fine li { margin-bottom: 4px; }
+
+  @media (max-width: 680px) {
+    .phones { gap: 30px; }
+    h1.page { font-size: 24px; }
+  }
+  @media (prefers-reduced-motion: reduce) { body { transition: none; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1 class="page">Tre palette per CarSpot</h1>
+  <p class="lede">Le stesse tre schermate (Garage, Mappa con Community, Oggi) con ogni palette, in chiaro e in scuro.
+    Il colore in più arriva dall'accento e dal fondo delle carte tinto per rarità, non da aloni o gradienti.
+    Le auto sono sagome disegnate al posto delle immagini scontornate del catalogo. Il vetro della tab bar è approssimato.</p>
+
+  <div class="controls">
+    <div class="seg" role="group" aria-label="Palette" id="dirs"></div>
+    <div class="seg" role="group" aria-label="Tema" id="themes"></div>
+  </div>
+
+  <section id="stage" aria-live="polite"></section>
+</div>
+
+<script>
+const DATA = {"rarity": {"comune": "#A7B0BE", "rara": "#3D8EFF", "epica": "#A259FF", "leggendaria": "#F6B91F"}, "rink": {"dark": {"comune": "#B8C0CC", "rara": "#6FAEFF", "epica": "#C391FF", "leggendaria": "#F7C445"}, "light": {"comune": "#4F5866", "rara": "#1453B8", "epica": "#6A2BC4", "leggendaria": "#7A4F00"}}, "dirs": {"0": {"name": "Attuale", "idea": "La palette di oggi, per confronto: blu-nero, accento ciano (lo stesso tono della Rara), carte quasi nere con un velo di rarità.", "conflict": null, "rarity": {"comune": "#B4BCCB", "rara": "#36E2FF", "epica": "#C04BFF", "leggendaria": "#FFC14D"}, "rink": {"dark": {"comune": "#B4BCCB", "rara": "#36E2FF", "epica": "#C04BFF", "leggendaria": "#FFC14D"}, "light": {"comune": "#56606F", "rara": "#0A6A82", "epica": "#7A22C4", "leggendaria": "#875700"}}, "dark": {"base": "#0B0C0F", "panel": "#0E1014", "group": "#15181E", "hero": "#1A1D24", "nested": "#232731", "divider": "#FFFFFF0F", "ink": "#F4F6FB", "inkSecondary": "#A7AEBC", "inkTertiary": "#868D9D", "accent": "#1CD5F3", "accentText": "#1CD5F3", "onAccent": "#0B0C0F", "danger": "#FF5A5F", "success": "#3FC07A", "surface": "#14161B", "elevated": "#1C1F26", "hairline": "#FFFFFF14", "specular": "#FFFFFF59", "inkOnBright": "#0B0C0F", "appleButton": "#FFFFFF"}, "light": {"base": "#F2F2F7", "panel": "#F2F2F7", "group": "#FFFFFF", "hero": "#FFFFFF", "nested": "#EBECF0", "divider": "#00000014", "ink": "#111318", "inkSecondary": "#4B5262", "inkTertiary": "#5F6675", "accent": "#0B7590", "accentText": "#0B7590", "onAccent": "#FFFFFF", "danger": "#C40012", "success": "#16773F", "surface": "#F7F7FA", "elevated": "#FFFFFF", "hairline": "#00000019", "specular": "#FFFFFFCC", "inkOnBright": "#0B0C0F", "appleButton": "#000000"}, "card": {"dark": {"comune": "#1A1D24", "rara": "#1C2B33", "epica": "#2C223C", "leggendaria": "#483E2C", "ink": "#F4F6FB", "ink2": "#A7AEBC"}, "light": {"comune": "#FFFFFF", "rara": "#F1FDFF", "epica": "#F8EBFF", "leggendaria": "#FFF3DB", "ink": "#111318", "ink2": "#4B5262"}}, "notes": []}, "A": {"name": "Pista nera", "idea": "Nero vero da OLED, grigi neutri senza blu, accento giallo-verde «volt» da pista. Le carte prendono un fondo scuro tinto della rarità (chiaro: pastello).", "conflict": "Usa #000000 come fondo: va contro la regola «No Pure Black» di DESIGN.md. Sceglierla vuol dire cambiare quella regola.", "dark": {"base": "#000000", "panel": "#0B0B0B", "group": "#151515", "hero": "#1C1C1C", "nested": "#262626", "divider": "#FFFFFF14", "ink": "#F5F5F5", "inkSecondary": "#A8A8A8", "inkTertiary": "#929292", "accent": "#D4FF3A", "accentText": "#D4FF3A", "onAccent": "#0A0A0A", "danger": "#FF5A5F", "success": "#3FD07F", "surface": "#151515", "elevated": "#1C1C1C", "hairline": "#FFFFFF14", "specular": "#FFFFFF59", "inkOnBright": "#0B0C0F", "appleButton": "#FFFFFF"}, "light": {"base": "#F2F2F2", "panel": "#F2F2F2", "group": "#FFFFFF", "hero": "#FFFFFF", "nested": "#E9E9E9", "divider": "#00000014", "ink": "#0A0A0A", "inkSecondary": "#4D4D4D", "inkTertiary": "#616161", "accent": "#456B00", "accentText": "#456B00", "onAccent": "#FFFFFF", "danger": "#C40012", "success": "#16773F", "surface": "#FFFFFF", "elevated": "#FFFFFF", "hairline": "#00000019", "specular": "#FFFFFFCC", "inkOnBright": "#0B0C0F", "appleButton": "#000000"}, "card": {"dark": {"comune": "#1D1F23", "rara": "#0E2445", "epica": "#251642", "leggendaria": "#36270A", "ink": "#F5F5F5", "ink2": "#C7CBD1"}, "light": {"comune": "#ECEEF1", "rara": "#DDEAFF", "epica": "#EEE3FF", "leggendaria": "#FFF0C8", "ink": "#0A0A0A", "ink2": "#3D4450"}}, "notes": ["Il volt e l'oro della Leggendaria distano 38° di tonalità: è la coppia più vicina delle tre direzioni. Sulle carte l'oro sta sul fondo, il volt solo su pulsanti e progresso, ma è il rischio di confusione più alto."], "checks": {"dark": [["ink/base", "#F5F5F5", "#000000", 19.26], ["ink/group", "#F5F5F5", "#151515", 16.75], ["inkSecondary/group", "#A8A8A8", "#151515", 7.68], ["inkSecondary/hero", "#A8A8A8", "#1C1C1C", 7.17], ["inkTertiary/group", "#929292", "#151515", 5.87], ["inkTertiary/nested", "#929292", "#262626", 4.86], ["accentText/group", "#D4FF3A", "#151515", 15.8], ["accentText/panel", "#D4FF3A", "#0B0B0B", 17.03], ["onAccent/accent", "#0A0A0A", "#D4FF3A", 17.12], ["danger/group", "#FF5A5F", "#151515", 5.98], ["card.ink/comune", "#F5F5F5", "#1D1F23", 15.14], ["card.ink2/comune", "#C7CBD1", "#1D1F23", 10.13], ["rarityInk.comune/card", "#B8C0CC", "#1D1F23", 9.0], ["rarityInk.comune/group", "#B8C0CC", "#151515", 9.96], ["card.ink/rara", "#F5F5F5", "#0E2445", 14.19], ["card.ink2/rara", "#C7CBD1", "#0E2445", 9.5], ["rarityInk.rara/card", "#6FAEFF", "#0E2445", 6.76], ["rarityInk.rara/group", "#6FAEFF", "#151515", 7.98], ["card.ink/epica", "#F5F5F5", "#251642", 15.14], ["card.ink2/epica", "#C7CBD1", "#251642", 10.13], ["rarityInk.epica/card", "#C391FF", "#251642", 6.93], ["rarityInk.epica/group", "#C391FF", "#151515", 7.66], ["card.ink/leggendaria", "#F5F5F5", "#36270A", 13.27], ["card.ink2/leggendaria", "#C7CBD1", "#36270A", 8.88], ["rarityInk.leggendaria/card", "#F7C445", "#36270A", 8.91], ["rarityInk.leggendaria/group", "#F7C445", "#151515", 11.25]], "light": [["ink/base", "#0A0A0A", "#F2F2F2", 17.68], ["ink/group", "#0A0A0A", "#FFFFFF", 19.8], ["inkSecondary/group", "#4D4D4D", "#FFFFFF", 8.45], ["inkSecondary/hero", "#4D4D4D", "#FFFFFF", 8.45], ["inkTertiary/group", "#616161", "#FFFFFF", 6.19], ["inkTertiary/nested", "#616161", "#E9E9E9", 5.1], ["accentText/group", "#456B00", "#FFFFFF", 6.26], ["accentText/panel", "#456B00", "#F2F2F2", 5.59], ["onAccent/accent", "#FFFFFF", "#456B00", 6.26], ["danger/group", "#C40012", "#FFFFFF", 6.26], ["card.ink/comune", "#0A0A0A", "#ECEEF1", 17.03], ["card.ink2/comune", "#3D4450", "#ECEEF1", 8.44], ["rarityInk.comune/card", "#4F5866", "#ECEEF1", 6.19], ["rarityInk.comune/group", "#4F5866", "#FFFFFF", 7.19], ["card.ink/rara", "#0A0A0A", "#DDEAFF", 16.3], ["card.ink2/rara", "#3D4450", "#DDEAFF", 8.07], ["rarityInk.rara/card", "#1453B8", "#DDEAFF", 5.84], ["rarityInk.rara/group", "#1453B8", "#FFFFFF", 7.1], ["card.ink/epica", "#0A0A0A", "#EEE3FF", 16.09], ["card.ink2/epica", "#3D4450", "#EEE3FF", 7.97], ["rarityInk.epica/card", "#6A2BC4", "#EEE3FF", 6.19], ["rarityInk.epica/group", "#6A2BC4", "#FFFFFF", 7.62], ["card.ink/leggendaria", "#0A0A0A", "#FFF0C8", 17.49], ["card.ink2/leggendaria", "#3D4450", "#FFF0C8", 8.66], ["rarityInk.leggendaria/card", "#7A4F00", "#FFF0C8", 6.3], ["rarityInk.leggendaria/group", "#7A4F00", "#FFFFFF", 7.13]]}}, "B": {"name": "Grafite calda", "idea": "Grigio caldo da officina al posto del blu-nero, accento menta. Carte con fondo pieno a tinta media della rarità: il colore si vede anche in griglia.", "conflict": null, "dark": {"base": "#121110", "panel": "#161412", "group": "#1F1C19", "hero": "#27231F", "nested": "#322D28", "divider": "#FFFFFF14", "ink": "#F7F3EE", "inkSecondary": "#B7AFA5", "inkTertiary": "#A39A90", "accent": "#2EE6A6", "accentText": "#2EE6A6", "onAccent": "#0D0C0B", "danger": "#FF5A5F", "success": "#2EE6A6", "surface": "#1F1C19", "elevated": "#27231F", "hairline": "#FFFFFF14", "specular": "#FFFFFF59", "inkOnBright": "#0B0C0F", "appleButton": "#FFFFFF"}, "light": {"base": "#EEEAE4", "panel": "#EEEAE4", "group": "#FFFDF9", "hero": "#FFFDF9", "nested": "#E3DDD5", "divider": "#1A171414", "ink": "#1A1714", "inkSecondary": "#57504A", "inkTertiary": "#675F57", "accent": "#00714F", "accentText": "#00714F", "onAccent": "#FFFFFF", "danger": "#C40012", "success": "#007A56", "surface": "#FFFDF9", "elevated": "#FFFDF9", "hairline": "#00000019", "specular": "#FFFFFFCC", "inkOnBright": "#0B0C0F", "appleButton": "#000000"}, "card": {"dark": {"comune": "#2C2F35", "rara": "#173C73", "epica": "#3B2369", "leggendaria": "#4D3610", "ink": "#FFFFFF", "ink2": "#D5D8DE"}, "light": {"comune": "#E2E5EA", "rara": "#C8DDFF", "epica": "#E1CEFF", "leggendaria": "#FFE09A", "ink": "#141414", "ink2": "#353B45"}}, "notes": ["Menta = anche «completato» (success): una missione finita e il pulsante «Riscatta» hanno lo stesso colore. Se serve distinguerli, «completato» passa a un segno di spunta in inchiostro."], "checks": {"dark": [["ink/base", "#F7F3EE", "#121110", 17.07], ["ink/group", "#F7F3EE", "#1F1C19", 15.35], ["inkSecondary/group", "#B7AFA5", "#1F1C19", 7.82], ["inkSecondary/hero", "#B7AFA5", "#27231F", 7.2], ["inkTertiary/group", "#A39A90", "#1F1C19", 6.12], ["inkTertiary/nested", "#A39A90", "#322D28", 4.92], ["accentText/group", "#2EE6A6", "#1F1C19", 10.49], ["accentText/panel", "#2EE6A6", "#161412", 11.36], ["onAccent/accent", "#0D0C0B", "#2EE6A6", 12.08], ["danger/group", "#FF5A5F", "#1F1C19", 5.56], ["card.ink/comune", "#FFFFFF", "#2C2F35", 13.42], ["card.ink2/comune", "#D5D8DE", "#2C2F35", 9.4], ["rarityInk.comune/card", "#B8C0CC", "#2C2F35", 7.32], ["rarityInk.comune/group", "#B8C0CC", "#1F1C19", 9.25], ["card.ink/rara", "#FFFFFF", "#173C73", 10.88], ["card.ink2/rara", "#D5D8DE", "#173C73", 7.62], ["rarityInk.rara/card", "#6FAEFF", "#173C73", 4.75], ["rarityInk.rara/group", "#6FAEFF", "#1F1C19", 7.41], ["card.ink/epica", "#FFFFFF", "#3B2369", 12.88], ["card.ink2/epica", "#D5D8DE", "#3B2369", 9.02], ["rarityInk.epica/card", "#C391FF", "#3B2369", 5.41], ["rarityInk.epica/group", "#C391FF", "#1F1C19", 7.12], ["card.ink/leggendaria", "#FFFFFF", "#4D3610", 11.35], ["card.ink2/leggendaria", "#D5D8DE", "#4D3610", 7.95], ["rarityInk.leggendaria/card", "#F7C445", "#4D3610", 6.99], ["rarityInk.leggendaria/group", "#F7C445", "#1F1C19", 10.45]], "light": [["ink/base", "#1A1714", "#EEEAE4", 14.89], ["ink/group", "#1A1714", "#FFFDF9", 17.57], ["inkSecondary/group", "#57504A", "#FFFDF9", 7.8], ["inkSecondary/hero", "#57504A", "#FFFDF9", 7.8], ["inkTertiary/group", "#675F57", "#FFFDF9", 6.17], ["inkTertiary/nested", "#675F57", "#E3DDD5", 4.65], ["accentText/group", "#00714F", "#FFFDF9", 5.95], ["accentText/panel", "#00714F", "#EEEAE4", 5.04], ["onAccent/accent", "#FFFFFF", "#00714F", 6.04], ["danger/group", "#C40012", "#FFFDF9", 6.16], ["card.ink/comune", "#141414", "#E2E5EA", 14.59], ["card.ink2/comune", "#353B45", "#E2E5EA", 8.93], ["rarityInk.comune/card", "#4F5866", "#E2E5EA", 5.69], ["rarityInk.comune/group", "#4F5866", "#FFFDF9", 7.08], ["card.ink/rara", "#141414", "#C8DDFF", 13.37], ["card.ink2/rara", "#353B45", "#C8DDFF", 8.18], ["rarityInk.rara/card", "#1453B8", "#C8DDFF", 5.15], ["rarityInk.rara/group", "#1453B8", "#FFFDF9", 6.99], ["card.ink/epica", "#141414", "#E1CEFF", 12.7], ["card.ink2/epica", "#353B45", "#E1CEFF", 7.77], ["rarityInk.epica/card", "#6A2BC4", "#E1CEFF", 5.25], ["rarityInk.epica/group", "#6A2BC4", "#FFFDF9", 7.5], ["card.ink/leggendaria", "#141414", "#FFE09A", 14.37], ["card.ink2/leggendaria", "#353B45", "#FFE09A", 8.79], ["rarityInk.leggendaria/card", "#7A4F00", "#FFE09A", 5.56], ["rarityInk.leggendaria/group", "#7A4F00", "#FFFDF9", 7.02]]}}, "C": {"name": "Carte chiare", "idea": "Le carte restano «di cartone» chiaro e colorato anche in scuro, come carte vere sul tavolo. Fondo quasi nero caldo (chiaro: carta avorio), accento rosa acceso.", "conflict": null, "dark": {"base": "#100F0E", "panel": "#141312", "group": "#1C1B19", "hero": "#24221F", "nested": "#2E2B28", "divider": "#FFFFFF14", "ink": "#F6F3EF", "inkSecondary": "#B3ADA6", "inkTertiary": "#9E978F", "accent": "#FF6B9F", "accentText": "#FF6B9F", "onAccent": "#0D0C0B", "danger": "#FF6A4D", "success": "#3FD07F", "surface": "#1C1B19", "elevated": "#24221F", "hairline": "#FFFFFF14", "specular": "#FFFFFF59", "inkOnBright": "#0B0C0F", "appleButton": "#FFFFFF"}, "light": {"base": "#F6F3EE", "panel": "#F6F3EE", "group": "#FFFFFF", "hero": "#FFFFFF", "nested": "#ECE7E0", "divider": "#1A171414", "ink": "#151311", "inkSecondary": "#55504A", "inkTertiary": "#655F58", "accent": "#B8125A", "accentText": "#B8125A", "onAccent": "#FFFFFF", "danger": "#B42318", "success": "#16773F", "surface": "#FFFFFF", "elevated": "#FFFFFF", "hairline": "#00000019", "specular": "#FFFFFFCC", "inkOnBright": "#0B0C0F", "appleButton": "#000000"}, "card": {"dark": {"comune": "#E4E7EC", "rara": "#CFE2FF", "epica": "#E7D8FF", "leggendaria": "#FFE6A1", "ink": "#111111", "ink2": "#363C46"}, "light": {"comune": "#E4E7EC", "rara": "#CFE2FF", "epica": "#E7D8FF", "leggendaria": "#FFE6A1", "ink": "#111111", "ink2": "#363C46"}}, "notes": ["Le carte restano chiare anche in scuro: il testo della carta deve seguire il fondo della carta, non il tema del telefono (uno schema chiaro locale in SpotCardView e RarityBadge).", "In chiaro il rosso degli errori (#B42318) dista circa 30° dal rosa dell'accento: gli errori restano sempre con icona e testo."], "checks": {"dark": [["ink/base", "#F6F3EF", "#100F0E", 17.31], ["ink/group", "#F6F3EF", "#1C1B19", 15.56], ["inkSecondary/group", "#B3ADA6", "#1C1B19", 7.74], ["inkSecondary/hero", "#B3ADA6", "#24221F", 7.14], ["inkTertiary/group", "#9E978F", "#1C1B19", 5.96], ["inkTertiary/nested", "#9E978F", "#2E2B28", 4.88], ["accentText/group", "#FF6B9F", "#1C1B19", 6.44], ["accentText/panel", "#FF6B9F", "#141312", 6.94], ["onAccent/accent", "#0D0C0B", "#FF6B9F", 7.31], ["danger/group", "#FF6A4D", "#1C1B19", 6.08], ["card.ink/comune", "#111111", "#E4E7EC", 15.23], ["card.ink2/comune", "#363C46", "#E4E7EC", 8.96], ["rarityInk.comune/card", "#4F5866", "#E4E7EC", 5.8], ["rarityInk.comune/group", "#B8C0CC", "#1C1B19", 9.38], ["card.ink/rara", "#111111", "#CFE2FF", 14.37], ["card.ink2/rara", "#363C46", "#CFE2FF", 8.45], ["rarityInk.rara/card", "#1453B8", "#CFE2FF", 5.4], ["rarityInk.rara/group", "#6FAEFF", "#1C1B19", 7.52], ["card.ink/epica", "#111111", "#E7D8FF", 14.09], ["card.ink2/epica", "#363C46", "#E7D8FF", 8.28], ["rarityInk.epica/card", "#6A2BC4", "#E7D8FF", 5.68], ["rarityInk.epica/group", "#C391FF", "#1C1B19", 7.22], ["card.ink/leggendaria", "#111111", "#FFE6A1", 15.36], ["card.ink2/leggendaria", "#363C46", "#FFE6A1", 9.03], ["rarityInk.leggendaria/card", "#7A4F00", "#FFE6A1", 5.8], ["rarityInk.leggendaria/group", "#F7C445", "#1C1B19", 10.6]], "light": [["ink/base", "#151311", "#F6F3EE", 16.74], ["ink/group", "#151311", "#FFFFFF", 18.53], ["inkSecondary/group", "#55504A", "#FFFFFF", 7.98], ["inkSecondary/hero", "#55504A", "#FFFFFF", 7.98], ["inkTertiary/group", "#655F58", "#FFFFFF", 6.3], ["inkTertiary/nested", "#655F58", "#ECE7E0", 5.13], ["accentText/group", "#B8125A", "#FFFFFF", 6.42], ["accentText/panel", "#B8125A", "#F6F3EE", 5.8], ["onAccent/accent", "#FFFFFF", "#B8125A", 6.42], ["danger/group", "#B42318", "#FFFFFF", 6.57], ["card.ink/comune", "#111111", "#E4E7EC", 15.23], ["card.ink2/comune", "#363C46", "#E4E7EC", 8.96], ["rarityInk.comune/card", "#4F5866", "#E4E7EC", 5.8], ["rarityInk.comune/group", "#4F5866", "#FFFFFF", 7.19], ["card.ink/rara", "#111111", "#CFE2FF", 14.37], ["card.ink2/rara", "#363C46", "#CFE2FF", 8.45], ["rarityInk.rara/card", "#1453B8", "#CFE2FF", 5.4], ["rarityInk.rara/group", "#1453B8", "#FFFFFF", 7.1], ["card.ink/epica", "#111111", "#E7D8FF", 14.09], ["card.ink2/epica", "#363C46", "#E7D8FF", 8.28], ["rarityInk.epica/card", "#6A2BC4", "#E7D8FF", 5.68], ["rarityInk.epica/group", "#6A2BC4", "#FFFFFF", 7.62], ["card.ink/leggendaria", "#111111", "#FFE6A1", 15.36], ["card.ink2/leggendaria", "#363C46", "#FFE6A1", 9.03], ["rarityInk.leggendaria/card", "#7A4F00", "#FFE6A1", 5.8], ["rarityInk.leggendaria/group", "#7A4F00", "#FFFFFF", 7.13]]}}, "C2": {"name": "Carte chiare, gradini netti", "idea": "La C dopo la prova sul telefono: gradini più distinti fra pannello, gruppi, eroe e riquadri (≥ 0,04 di luminosità OKLCH), blocco livello con velo d'accento, icone delle missioni su cerchio colorato. Accento a scelta in Impostazioni (qui il Rosa).", "conflict": null, "dark": {"base": "#100F0E", "panel": "#161412", "group": "#2A2622", "hero": "#37322C", "nested": "#433D37", "divider": "#FFFFFF1C", "ink": "#F6F3EF", "inkSecondary": "#C2BCB4", "inkTertiary": "#B1AAA2", "accent": "#FF84AE", "accentText": "#FF84AE", "onAccent": "#0D0C0B", "danger": "#FF8A70", "success": "#3FD07F", "surface": "#2A2622", "elevated": "#37322C", "hairline": "#FFFFFF1C", "specular": "#FFFFFF59", "inkOnBright": "#0B0C0F", "appleButton": "#FFFFFF"}, "light": {"base": "#F3EFE7", "panel": "#F3EFE7", "group": "#FFFFFF", "hero": "#FFFFFF", "nested": "#ECE6DB", "divider": "#1A171414", "ink": "#151311", "inkSecondary": "#55504A", "inkTertiary": "#655F58", "accent": "#B8125A", "accentText": "#B8125A", "onAccent": "#FFFFFF", "danger": "#B42318", "success": "#16773F", "surface": "#FFFFFF", "elevated": "#FFFFFF", "hairline": "#00000019", "specular": "#FFFFFFCC", "inkOnBright": "#0B0C0F", "appleButton": "#000000"}, "card": {"dark": {"comune": "#E4E7EC", "rara": "#CFE2FF", "epica": "#E7D8FF", "leggendaria": "#FFE6A1", "ink": "#111111", "ink2": "#363C46"}, "light": {"comune": "#E4E7EC", "rara": "#CFE2FF", "epica": "#E7D8FF", "leggendaria": "#FFE6A1", "ink": "#111111", "ink2": "#363C46"}}, "notes": ["Gradini scuri: pannello #161412 → gruppi #2A2622 → eroe #37322C → riquadri #433D37. Il velo d'accento parte da «group»: sopra «hero» il rosso degli errori scendeva sotto 4,5:1.", "Altri accenti in Impostazioni: Lime #D4FF3A/#456B00, Acqua #3DD8D0/#006A66, Grafite #F6F3EF/#151311."], "checks": {"dark": [["ink/base", "#F6F3EF", "#100F0E", 17.31], ["ink/group", "#F6F3EF", "#1C1B19", 15.56], ["inkSecondary/group", "#B3ADA6", "#1C1B19", 7.74], ["inkSecondary/hero", "#B3ADA6", "#24221F", 7.14], ["inkTertiary/group", "#9E978F", "#1C1B19", 5.96], ["inkTertiary/nested", "#9E978F", "#2E2B28", 4.88], ["accentText/group", "#FF6B9F", "#1C1B19", 6.44], ["accentText/panel", "#FF6B9F", "#141312", 6.94], ["onAccent/accent", "#0D0C0B", "#FF6B9F", 7.31], ["danger/group", "#FF6A4D", "#1C1B19", 6.08], ["card.ink/comune", "#111111", "#E4E7EC", 15.23], ["card.ink2/comune", "#363C46", "#E4E7EC", 8.96], ["rarityInk.comune/card", "#4F5866", "#E4E7EC", 5.8], ["rarityInk.comune/group", "#B8C0CC", "#1C1B19", 9.38], ["card.ink/rara", "#111111", "#CFE2FF", 14.37], ["card.ink2/rara", "#363C46", "#CFE2FF", 8.45], ["rarityInk.rara/card", "#1453B8", "#CFE2FF", 5.4], ["rarityInk.rara/group", "#6FAEFF", "#1C1B19", 7.52], ["card.ink/epica", "#111111", "#E7D8FF", 14.09], ["card.ink2/epica", "#363C46", "#E7D8FF", 8.28], ["rarityInk.epica/card", "#6A2BC4", "#E7D8FF", 5.68], ["rarityInk.epica/group", "#C391FF", "#1C1B19", 7.22], ["card.ink/leggendaria", "#111111", "#FFE6A1", 15.36], ["card.ink2/leggendaria", "#363C46", "#FFE6A1", 9.03], ["rarityInk.leggendaria/card", "#7A4F00", "#FFE6A1", 5.8], ["rarityInk.leggendaria/group", "#F7C445", "#1C1B19", 10.6]], "light": [["ink/base", "#151311", "#F6F3EE", 16.74], ["ink/group", "#151311", "#FFFFFF", 18.53], ["inkSecondary/group", "#55504A", "#FFFFFF", 7.98], ["inkSecondary/hero", "#55504A", "#FFFFFF", 7.98], ["inkTertiary/group", "#655F58", "#FFFFFF", 6.3], ["inkTertiary/nested", "#655F58", "#ECE7E0", 5.13], ["accentText/group", "#B8125A", "#FFFFFF", 6.42], ["accentText/panel", "#B8125A", "#F6F3EE", 5.8], ["onAccent/accent", "#FFFFFF", "#B8125A", 6.42], ["danger/group", "#B42318", "#FFFFFF", 6.57], ["card.ink/comune", "#111111", "#E4E7EC", 15.23], ["card.ink2/comune", "#363C46", "#E4E7EC", 8.96], ["rarityInk.comune/card", "#4F5866", "#E4E7EC", 5.8], ["rarityInk.comune/group", "#4F5866", "#FFFFFF", 7.19], ["card.ink/rara", "#111111", "#CFE2FF", 14.37], ["card.ink2/rara", "#363C46", "#CFE2FF", 8.45], ["rarityInk.rara/card", "#1453B8", "#CFE2FF", 5.4], ["rarityInk.rara/group", "#1453B8", "#FFFFFF", 7.1], ["card.ink/epica", "#111111", "#E7D8FF", 14.09], ["card.ink2/epica", "#363C46", "#E7D8FF", 8.28], ["rarityInk.epica/card", "#6A2BC4", "#E7D8FF", 5.68], ["rarityInk.epica/group", "#6A2BC4", "#FFFFFF", 7.62], ["card.ink/leggendaria", "#111111", "#FFE6A1", 15.36], ["card.ink2/leggendaria", "#363C46", "#FFE6A1", 9.03], ["rarityInk.leggendaria/card", "#7A4F00", "#FFE6A1", 5.8], ["rarityInk.leggendaria/group", "#7A4F00", "#FFFFFF", 7.13]]}, "tinted": true}}};
+const R = ["comune", "rara", "epica", "leggendaria"];
+const RNAME = { comune: "Comune", rara: "Rara", epica: "Epica", leggendaria: "Leggendaria" };
+const FINISH = {
+  comune: "opaca, bordo 1 pt al 35%",
+  rara: "bordo metallico 2 pt (si schiarisce inclinando)",
+  epica: "bordo foil 2 pt monocromo",
+  leggendaria: "foil oro su tutta la carta + bordo 2 pt",
+};
+const ORDER = ["0", "A", "B", "C", "C2"];
+const TOKENS = [
+  ["base", "CSColor.base"], ["panel", "CSColor.panel"], ["group", "CSColor.group"], ["hero", "CSColor.hero"],
+  ["nested", "CSColor.nested"], ["divider", "CSColor.divider"], ["ink", "CSColor.ink"],
+  ["inkSecondary", "CSColor.inkSecondary"], ["inkTertiary", "CSColor.inkTertiary"],
+  ["surface", "CSColor.surface"], ["elevated", "CSColor.elevated"], ["hairline", "CSColor.hairline"],
+  ["specular", "CSColor.specular"],
+  ["accent", "CSColor.accent"], ["onAccent", "CSColor.inkInverse (su accent)"], ["inkOnBright", "CSColor.inkOnBright"],
+  ["danger", "CSColor.danger"], ["success", "CSColor.success"], ["appleButton", "CSColor.appleButton"],
+];
+
+let state = { dir: "A", theme: "dark" };
+try { Object.assign(state, JSON.parse(localStorage.getItem("cs-palette") || "{}")); } catch (e) {}
+if (!DATA.dirs[state.dir]) state.dir = "A";
+
+/* ---------- Colore: contrasto WCAG e tonalità OKLCH ---------- */
+function rgb(hex) { const h = hex.replace("#", ""); return [0, 2, 4].map(i => parseInt(h.slice(i, i + 2), 16) / 255); }
+function lin(c) { return c <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4); }
+function lum(hex) { const [r, g, b] = rgb(hex).map(lin); return 0.2126 * r + 0.7152 * g + 0.0722 * b; }
+function ratio(a, b) { const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p); return (x + 0.05) / (y + 0.05); }
+function oklchHue(hex) {
+  const [r, g, b] = rgb(hex).map(lin);
+  const l = Math.cbrt(0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b);
+  const m = Math.cbrt(0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * b);
+  const s = Math.cbrt(0.0883024619 * r + 0.2817188376 * g + 0.6299787005 * b);
+  const A = 1.9779984951 * l - 2.4285922050 * m + 0.4505937099 * s;
+  const B = 0.0259040371 * l + 0.7827717662 * m - 0.8086757660 * s;
+  return { h: (Math.atan2(B, A) * 180 / Math.PI + 360) % 360, c: Math.hypot(A, B) };
+}
+function hueDist(a, b) { const d = Math.abs(a - b) % 360; return d > 180 ? 360 - d : d; }
+
+/* ---------- Sagome delle auto (al posto delle immagini scontornate) ---------- */
+const BODY = {
+  hatch: "M8 60 L8 50 C8 46 12 44 18 43 L44 40 L62 22 C64 20 67 19 70 19 L150 19 C156 19 160 22 162 26 L176 42 L186 45 C190 46 192 49 192 53 L192 60 Z",
+  sedan: "M8 60 L8 51 C8 47 11 45 16 44 L46 40 C58 30 72 24 90 23 L128 23 C140 23 150 28 160 38 L180 42 C188 44 192 48 192 54 L192 60 Z",
+  coupe: "M8 60 C8 52 12 48 22 46 L48 42 C62 28 82 22 104 22 C128 22 146 30 160 42 L180 46 C188 48 192 52 192 60 Z",
+};
+const GLASS = {
+  hatch: "M66 40 L78 25 L118 25 L118 40 Z M124 25 L150 25 C153 25 155 27 157 29 L168 40 L124 40 Z",
+  sedan: "M58 40 C66 32 76 28 90 28 L108 28 L108 40 Z M114 28 L128 28 C138 28 146 32 152 40 L114 40 Z",
+  coupe: "M64 42 C74 32 88 28 104 28 C120 28 134 33 144 42 Z",
+};
+function car(kind, color) {
+  return `<svg viewBox="0 0 200 80" aria-hidden="true">
+    <ellipse cx="100" cy="73" rx="86" ry="4.5" fill="#000" opacity=".22"/>
+    <path d="${BODY[kind]}" fill="${color}"/>
+    <path d="${BODY[kind]}" fill="none" stroke="#000" stroke-opacity=".18" stroke-width="1"/>
+    <path d="${GLASS[kind]}" fill="#1B2027" opacity=".88"/>
+    <path d="M20 50 L180 50" stroke="#fff" stroke-opacity=".22" stroke-width="2" stroke-linecap="round"/>
+    <circle cx="50" cy="60" r="13" fill="#141414"/><circle cx="50" cy="60" r="6" fill="#A2A7AD"/>
+    <circle cx="150" cy="60" r="13" fill="#141414"/><circle cx="150" cy="60" r="6" fill="#A2A7AD"/>
+  </svg>`;
+}
+const CARDS = [
+  { r: "leggendaria", make: "Porsche", model: "911 Carrera", stats: "385 CV · 4,2 s", kind: "coupe", color: "#5E636B" },
+  { r: "epica", make: "Alfa Romeo", model: "Giulia Quadrifoglio", stats: "510 CV · 3,9 s", kind: "sedan", color: "#1F5E3B" },
+  { r: "rara", make: "Volkswagen", model: "Golf GTI", stats: "245 CV · 6,2 s", kind: "hatch", color: "#C8102E" },
+  { r: "comune", make: "Fiat", model: "Panda", stats: "70 CV · 14,7 s", kind: "hatch", color: "#EDEDEA" },
+];
+
+/* ---------- Icone (SVG, tratto 1,8) ---------- */
+const I = {
+  today: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="5" width="16" height="15" rx="3"/><path d="M8 3v4M16 3v4M4 10h16"/></svg>',
+  garage: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><rect x="4" y="4" width="7" height="9" rx="2"/><rect x="13" y="4" width="7" height="9" rx="2"/><rect x="4" y="15" width="16" height="5" rx="2"/></svg>',
+  map: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2-6-2Z"/><path d="M9 4v14M15 6v14"/></svg>',
+  cam: '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>',
+  flame: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M12 21c4 0 7-3 7-7 0-4-3-6-4-10-2 2-3 4-3 6-1-1-2-2-2-4-2 2-5 5-5 8 0 4 3 7 7 7Z"/></svg>',
+  car: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M3 15v-3l2-5h14l2 5v3H3Z"/><circle cx="7" cy="16" r="2"/><circle cx="17" cy="16" r="2"/></svg>',
+  star: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="m12 3 2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9Z"/></svg>',
+  pin: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M12 21s7-6 7-12a7 7 0 0 0-14 0c0 6 7 12 7 12Z"/><circle cx="12" cy="9" r="2.5"/></svg>',
+};
+
+/* ---------- Variabili CSS della direzione ---------- */
+function vars(d, t) {
+  const c = d[t], card = d.card[t];
+  const rarity = d.rarity || DATA.rarity, rink = d.rink || DATA.rink;
+  const lightCards = d === DATA.dirs.C || d === DATA.dirs.C2 || t === "light";
+  const v = {
+    "--base": c.base, "--panel": c.panel, "--group": c.group, "--hero": c.hero, "--nested": c.nested,
+    "--divider": c.divider, "--ink": c.ink, "--ink2": c.inkSecondary, "--ink3": c.inkTertiary,
+    "--accent": c.accent, "--accentText": c.accentText, "--onAccent": c.onAccent,
+    "--danger": c.danger, "--success": c.success,
+    "--cink": card.ink, "--cink2": card.ink2,
+    "--heroShadow": t === "dark" ? .35 : .08, "--cardShadow": t === "dark" ? .35 : .10,
+    "--glass": t === "dark" ? "rgba(40,40,40,.55)" : "rgba(255,255,255,.62)",
+    "--glassEdge": t === "dark" ? "rgba(255,255,255,.14)" : "rgba(0,0,0,.08)",
+    "--mapLand": c.nested, "--mapRoad": c.hero,
+  };
+  R.forEach(r => {
+    v[`--card-${r}`] = card[r]; v[`--r-${r}`] = rarity[r];
+    v[`--ri-${r}`] = (lightCards ? rink.light : rink.dark)[r];   // rarità come testo sulla carta
+    v[`--rg-${r}`] = rink[t][r];                                    // rarità come testo su UI
+  });
+  return Object.entries(v).map(([k, x]) => `${k}:${x}`).join(";");
+}
+
+/* ---------- Schermate ---------- */
+function cardHTML(x) {
+  const bw = x.r === "comune" ? "1px" : "2px", bo = x.r === "comune" ? .35 : 1;
+  return `<div class="card ${x.r}" style="background:var(--card-${x.r});--rc:var(--r-${x.r});--bw:${bw};--bo:${bo};--ri:var(--ri-${x.r})">
+    <span class="c-make">${x.make}</span><span class="c-model">${x.model}</span>
+    <div class="c-img">${car(x.kind, x.color)}</div>
+    <div class="c-stats">${x.stats}</div>
+    <div class="c-foot"><span class="dot" style="background:var(--r-${x.r})"></span>${RNAME[x.r]}</div>
+  </div>`;
+}
+function tabbar(active) {
+  const t = (k, label) => `<div class="tab ${active === k ? "on" : ""}">${I[k]}${label}</div>`;
+  return `<div class="tabbar"><div class="tabs">${t("today", "Oggi")}${t("garage", "Garage")}${t("map", "Mappa")}</div>
+    <div class="cap" aria-hidden="true">${I.cam}</div></div>`;
+}
+function garage() {
+  const chips = [`<span class="chip on">Tutte <em>48</em></span>`].concat(
+    ["leggendaria", "epica", "rara"].map((r, i) => `<span class="chip"><i style="background:var(--r-${r})"></i>${RNAME[r]} <em>${[2, 7, 15][i]}</em></span>`));
+  return `<div class="phone"><div class="status">9:41</div>
+    <div class="sheet" style="top:52px">
+      <div class="grab"></div>
+      <div class="hdr"><h3>Garage</h3><div class="avatar">A</div></div>
+      <div class="surface kpi"><div><small>Carte</small><b>48</b></div><div><small>Modelli</small><b>31</b></div><div><small>Leggendarie</small><b>2</b></div></div>
+      <div class="chips">${chips.join("")}</div>
+      <div class="grid">${CARDS.map(cardHTML).join("")}</div>
+    </div>${tabbar("garage")}</div>`;
+}
+function mapScreen() {
+  const pins = [[46, 92, "leggendaria"], [190, 70, "rara"], [120, 150, "epica"], [222, 186, "comune"], [66, 210, "rara"]];
+  const roads = `<svg viewBox="0 0 300 630" preserveAspectRatio="none" aria-hidden="true">
+      <g stroke="var(--mapRoad)" fill="none" stroke-linecap="round">
+        <path d="M-10 120 C80 110 160 140 320 100" stroke-width="14"/>
+        <path d="M60 -10 C80 120 110 220 90 330" stroke-width="10"/>
+        <path d="M-10 250 C100 240 200 260 320 230" stroke-width="8"/>
+        <path d="M210 -10 C200 90 230 200 260 330" stroke-width="8"/>
+        <path d="M140 40 L300 300" stroke-width="5"/><path d="M0 40 L150 200" stroke-width="5"/>
+      </g></svg>`;
+  const pinHTML = pins.map(([x, y, r]) => `<div class="pin" style="left:${x}px;top:${y}px;--pc:var(--r-${r});--pf:var(--card-${r})">${car(r === "leggendaria" ? "coupe" : "hatch", "#7A7F87")}</div>`).join("");
+  const rows = [["Porta Nuova", "14 auto · 3 da Rara in su · 6 spotter", "leggendaria"],
+                ["Navigli", "9 auto · 1 da Rara in su · 4 spotter", "epica"],
+                ["Città Studi", "6 auto · 2 spotter", "rara"]];
+  return `<div class="phone"><div class="map">${roads}</div>${pinHTML}<div class="me" style="left:150px;top:118px"></div>
+    <div class="status" style="position:relative;z-index:2">9:41</div>
+    <div class="sheet" style="top:300px">
+      <div class="grab"></div>
+      <div class="segctl"><span>I miei spot</span><span class="on">Community</span></div>
+      <p class="note">23 spot della Community in quest'area della mappa.</p>
+      <div class="surface">${rows.map(([n, s, r]) => `<div class="row"><div class="ico" style="color:var(--accentText)">${I.flame}</div>
+        <div class="rt"><b>${n}</b><small>${s}</small></div><span class="dot" style="background:var(--r-${r})"></span><span class="chev">›</span></div>`).join("")}</div>
+    </div>${tabbar("map")}</div>`;
+}
+function today(d) {
+  const m = [
+    [I.car, "Cattura 3 auto", 2, 3, null],
+    [I.star, "Trova una Epica", 1, 1, "claim"],
+    [I.pin, "Spotta in 2 quartieri", 0, 2, null],
+  ];
+  return `<div class="phone"><div class="status">9:41</div>
+    <div class="sheet" style="top:52px">
+      <div class="grab"></div>
+      <div class="hdr"><h3>Oggi</h3><div class="avatar">A</div></div>
+      <div class="hero lvl" style="${d.tinted ? `background:color-mix(in srgb, var(--accent) ${state.theme === "dark" ? 10 : 8}%, var(--group))` : ""}"><div class="top"><div><small>Livello</small><div class="num">12</div></div><span class="pe">340 / 500 PE</span></div>
+        <div class="bar"><i style="width:68%"></i></div>
+        <div class="streak"><span style="color:var(--accentText);width:16px;display:inline-grid">${I.flame}</span>Serie di <b>5 giorni</b></div></div>
+      <div class="period"><span class="on">Oggi</span><span>Settimana</span><span>Comuni</span></div>
+      <div class="eyeb"><span>1 di 3</span><span>finisce tra 6 ore</span></div>
+      <div class="surface">${m.map(([ic, t, p, g, c], i) => `<div class="mrow">
+          <div class="ico" style="${d.tinted ? `border-radius:50%;background:color-mix(in srgb, ${i === 1 ? "var(--rg-epica)" : "var(--accentText)"} 16%, transparent);color:${i === 1 ? "var(--rg-epica)" : "var(--accentText)"}` : `color:${i === 1 ? "var(--rg-epica)" : "var(--ink2)"}`}">${ic}</div>
+          <div><b style="font-size:13.5px;font-weight:600">${t}</b><div class="bar"><i style="width:${p / g * 100}%"></i></div></div>
+          ${c ? `<span class="claim">Riscatta</span>` : `<span class="done">${p} di ${g}</span>`}</div>`).join("")}</div>
+    </div>${tabbar("today")}</div>`;
+}
+
+/* ---------- Tabelle ---------- */
+function sw(hex) { return `<span class="sw" style="background:${hex}"></span><code>${hex}</code>`; }
+function tokenTable(d) {
+  const rows = TOKENS.map(([k, n]) => `<tr><td>${n}</td><td>${sw(d.dark[k])}</td><td>${sw(d.light[k])}</td></tr>`).join("");
+  return `<div class="panelbox"><h4>Token CSColor</h4><table><thead><tr><th>Token</th><th>Scuro</th><th>Chiaro</th></tr></thead><tbody>${rows}</tbody></table></div>`;
+}
+function rarityTable(d) {
+  const rarity = d.rarity || DATA.rarity, rink = d.rink || DATA.rink;
+  const rows = R.map(r => `<tr><td><b>${RNAME[r]}</b><br><small style="color:var(--ink2)">${FINISH[r]}</small></td>
+    <td>${sw(rarity[r])}</td><td>${sw(rink.dark[r])}<br>${sw(rink.light[r])}</td><td>${sw(d.card.dark[r])}<br>${sw(d.card.light[r])}</td></tr>`).join("");
+  return `<div class="panelbox"><h4>Rarità</h4><table><thead><tr><th></th><th>Rarity.color</th><th>inkColor<br>scuro / chiaro</th><th>Fondo carta<br>scuro / chiaro</th></tr></thead><tbody>${rows}</tbody></table>
+    <p class="fine">Il fondo carta prende il posto di <code>paperWash</code>: un colore pieno per rarità, niente velature.</p></div>`;
+}
+function checks(d, t) {
+  const c = d[t], card = d.card[t], rink = d.rink || DATA.rink;
+  const lightCards = d === DATA.dirs.C || d === DATA.dirs.C2 || t === "light";
+  const pairs = [["Testo su fondo", c.ink, c.base], ["Secondario su gruppo", c.inkSecondary, c.group],
+    ["Terziario su riquadro", c.inkTertiary, c.nested], ["Accento come testo", c.accentText, c.group],
+    ["Etichetta del pulsante", c.onAccent, c.accent], ["Errore", c.danger, c.group]];
+  R.forEach(r => {
+    pairs.push([`Nome sulla carta ${RNAME[r]}`, card.ink, card[r]]);
+    pairs.push([`Secondario sulla carta ${RNAME[r]}`, card.ink2, card[r]]);
+    pairs.push([`«${RNAME[r]}» sulla sua carta`, (lightCards ? rink.light : rink.dark)[r], card[r]]);
+  });
+  return pairs.map(([n, a, b]) => { const x = ratio(a, b);
+    return `<tr><td>${n}</td><td><span class="sw" style="background:${b};color:${a};width:auto;padding:0 4px;font-weight:700;font-size:11px;line-height:16px">Aa</span></td><td>${x.toFixed(2)}:1</td><td class="${x >= 4.5 ? "ok" : "ko"}">${x >= 4.5 ? "ok" : "sotto 4,5"}</td></tr>`; }).join("");
+}
+function hueNote(d) {
+  const rarity = d.rarity || DATA.rarity;
+  const a = oklchHue(d.dark.accent);
+  const dists = R.filter(r => r !== "comune").map(r => [r, hueDist(a.h, oklchHue(rarity[r]).h)]);
+  const min = dists.reduce((p, q) => q[1] < p[1] ? q : p);
+  const list = dists.map(([r, x]) => `${RNAME[r]} ${Math.round(oklchHue(rarity[r]).h)}°`).join(", ");
+  const verdict = min[1] < 30 ? `<span class="warn">Troppo vicino alla ${RNAME[min[0]]}: l'accento si legge come una rarità.</span>` : `Distanza minima ${Math.round(min[1])}° (${RNAME[min[0]]}): l'accento non si confonde con le rarità.`;
+  return `Tonalità OKLCH dell'accento ${Math.round(a.h)}°. Rarità: ${list}; la Comune è grigia. ${verdict}`;
+}
+
+/* ---------- Render ---------- */
+const DIRLABEL = { "0": "Attuale", A: "A · Pista nera", B: "B · Grafite calda", C: "C · prima", C2: "C · dopo" };
+function render() {
+  const d = DATA.dirs[state.dir], t = state.theme;
+  document.documentElement.style.cssText = vars(d, t);
+  document.documentElement.style.colorScheme = t;
+  document.getElementById("dirs").innerHTML = ORDER.map(k => `<button aria-pressed="${k === state.dir}" data-dir="${k}">${DIRLABEL[k]}</button>`).join("");
+  document.getElementById("themes").innerHTML = [["dark", "Scuro"], ["light", "Chiaro"]].map(([k, l]) => `<button aria-pressed="${k === state.theme}" data-theme="${k}">${l}</button>`).join("");
+  document.getElementById("stage").innerHTML = `
+    <div class="dirhead"><h2>${state.dir === "0" ? "Attuale" : DIRLABEL[state.dir].split(" · ")[0] + " · " + d.name}</h2><p>${d.idea}</p>
+      ${d.conflict ? `<p class="warn">${d.conflict}</p>` : ""}<p>${hueNote(d)}</p>
+      ${(d.notes || []).map(n => `<p>${n}</p>`).join("")}</div>
+    <div class="phones">
+      <figure class="phonebox">${garage()}<figcaption>Garage, griglia a 2 colonne</figcaption></figure>
+      <figure class="phonebox">${mapScreen()}<figcaption>Mappa con Community</figcaption></figure>
+      <figure class="phonebox">${today(d)}<figcaption>Oggi</figcaption></figure>
+    </div>
+    <div class="cols">${tokenTable(d)}${rarityTable(d)}</div>
+    <div class="cols">
+      <div class="panelbox"><h4>Contrasto in scuro</h4><table><tbody>${checks(d, "dark")}</tbody></table></div>
+      <div class="panelbox"><h4>Contrasto in chiaro</h4><table><tbody>${checks(d, "light")}</tbody></table></div>
+    </div>
+    <ul class="fine">
+      <li><code>accentWarm</code> sparisce perché oggi fa due lavori: i premi (PE, serie, zoom attivo) passano ad <code>accent</code>; gli errori non bloccanti (login, codice, nome, impostazioni, «Nessuna auto») passano a <code>danger</code>. Così resta un solo accento e l'ambra non si confonde con la Leggendaria.</li>
+      <li><code>glowTop</code> e <code>glowBottom</code> spariscono con gli aloni; <code>inkOnBright</code> resta #0B0C0F (testo sopra i colori di rarità).</li>
+      <li>Il pannello delle tab è <code>presentationBackground(CSColor.panel)</code>: il suo colore lo decide l'app, quindi cambia davvero.</li>
+      <li>Rapporti calcolati in pagina dagli esadecimali sRGB (quelli che prende <code>Color(hex:)</code>), soglia 4,5:1.</li>
+    </ul>`;
+  try { localStorage.setItem("cs-palette", JSON.stringify(state)); } catch (e) {}
+}
+document.addEventListener("click", e => {
+  const b = e.target.closest("button"); if (!b) return;
+  if (b.dataset.dir) state.dir = b.dataset.dir;
+  if (b.dataset.theme) state.theme = b.dataset.theme;
+  render();
+});
+render();
+</script>
+</body>
+</html>

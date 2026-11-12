@@ -1,7 +1,7 @@
 import Foundation
 import Supabase
 
-/// Novità del catalogo da Supabase (`car_makes`, `car_models`, `car_variants`):
+/// Novità del catalogo da Supabase (`car_makes`, `car_models`, `car_variants`, `car_model_details`):
 /// solo le righe con `updated_at` successivo, comprese quelle cancellate (`deleted_at`).
 struct SupabaseCatalogService: CatalogService {
     let client: SupabaseClient
@@ -21,6 +21,8 @@ struct SupabaseCatalogService: CatalogService {
         for row in try await pages("car_variants", since: from, as: VariantRow.self) {
             if row.deleted_at != nil { changes.deletedVariantIds.insert(row.id) } else { changes.variants.append(row.model) }
         }
+        changes.details = try await pages("car_model_details", since: from, columns: DetailsRow.columns,
+                                          order: "model_id", as: DetailsRow.self).map(\.model)
         return changes
     }
 
@@ -37,15 +39,16 @@ struct SupabaseCatalogService: CatalogService {
     }
 
     /// Pagine da 1000 righe, in ordine stabile.
-    private func pages<Row: Decodable & Sendable>(_ table: String, since: String, as: Row.Type) async throws -> [Row] {
+    private func pages<Row: Decodable & Sendable>(_ table: String, since: String, columns: String = "*",
+                                                  order: String = "id", as: Row.Type) async throws -> [Row] {
         var all: [Row] = []
         var offset = 0
         while true {
             let page: [Row] = try await client.from(table)
-                .select()
+                .select(columns)
                 .gt("updated_at", value: since)
                 .order("updated_at", ascending: true)
-                .order("id", ascending: true)
+                .order(order, ascending: true)
                 .range(from: offset, to: offset + Self.pageSize - 1)
                 .execute()
                 .value
@@ -109,6 +112,7 @@ struct SupabaseCatalogService: CatalogService {
         let image_license_url: String?
         let image_source_url: String?
         let image_modified: Bool?
+        let rarity: String?
         let updated_at: String
         let deleted_at: String?
 
@@ -126,7 +130,50 @@ struct SupabaseCatalogService: CatalogService {
             return CatalogVariant(id: id, modelId: model_id, name: name, isBase: is_base,
                                   yearStart: year_start, yearEnd: year_end, aliases: aliases ?? [],
                                   updatedAt: CatalogJSON.parseDate(updated_at) ?? .distantPast,
-                                  image: image)
+                                  image: image, rarity: rarity.flatMap(Rarity.init(rawValue:)))
+        }
+    }
+
+    /// Solo le colonne di `CatalogModelDetails`: indizi visivi e fonti restano sul server.
+    private struct DetailsRow: Decodable, Sendable {
+        static let columns = "model_id,segment,powertrains,power_kw_min,power_kw_max,top_speed_kmh,acceleration_s,"
+            + "length_mm,weight_kg,seats,price_eur_from,units_built,designer,built_in,generations,"
+            + "description_it,description_en,fun_fact_it,fun_fact_en,data_quality,updated_at"
+
+        let model_id: String
+        let segment: String?
+        let powertrains: [String]?
+        let power_kw_min: Int?
+        let power_kw_max: Int?
+        let top_speed_kmh: Int?
+        let acceleration_s: Double?
+        let length_mm: Int?
+        let weight_kg: Int?
+        let seats: Int?
+        let price_eur_from: Int?
+        let units_built: Int?
+        let designer: String?
+        let built_in: [String]?
+        let generations: [CatalogModelDetails.Generation]?
+        let description_it: String?
+        let description_en: String?
+        let fun_fact_it: String?
+        let fun_fact_en: String?
+        let data_quality: String
+        let updated_at: String
+
+        var model: CatalogModelDetails {
+            CatalogModelDetails(
+                modelId: model_id, segment: segment.flatMap(CatalogModelDetails.Segment.init(rawValue:)),
+                powertrains: (powertrains ?? []).compactMap(CatalogModelDetails.Powertrain.init(rawValue:)),
+                powerKwMin: power_kw_min, powerKwMax: power_kw_max, topSpeedKmh: top_speed_kmh,
+                accelerationS: acceleration_s, lengthMm: length_mm, weightKg: weight_kg, seats: seats,
+                priceEurFrom: price_eur_from, unitsBuilt: units_built, designer: designer,
+                builtIn: built_in ?? [], generations: generations ?? [],
+                descriptionIt: description_it, descriptionEn: description_en,
+                funFactIt: fun_fact_it, funFactEn: fun_fact_en, dataQuality: data_quality,
+                updatedAt: CatalogJSON.parseDate(updated_at) ?? .distantPast
+            )
         }
     }
 }

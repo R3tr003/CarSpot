@@ -1,5 +1,6 @@
 import Testing
 import Foundation
+import Supabase
 @testable import CarSpot
 
 /// Scelta manuale e verifica: ricerca nel catalogo, forma della richiesta, cosa resta in lista.
@@ -48,6 +49,24 @@ struct CardReviewTests {
         struct Reply: Decodable { let status: CardReview.Status }
         let reply = try JSONDecoder().decode(Reply.self, from: Data(#"{"status":"needs_review"}"#.utf8))
         #expect(reply.status == .needsReview)
+    }
+
+    /// La forma reale di una riga (date con i microsecondi): se non si decodifica, la sezione resta vuota.
+    @Test func rigaDelServerSiDecodifica() throws {
+        let json = #"""
+        [{"id":"e4401132-946b-48c1-815b-b4e79e4cfedf","owner_id":"user_1","make":"Ferrari","model":"SF90 Stradale",
+          "catalog_model_id":"ferrari-sf90-stradale","year":2020,"rarity":"Leggendaria","color_name":null,
+          "power":99,"agility":90,"presence":95,"photo_path":"user_1/e4401132-946b-48c1-815b-b4e79e4cfedf.jpg",
+          "spotted_area":"Niguarda","captured_at":"2026-11-06T10:47:43.322+00:00","status":"rejected",
+          "resolved_by":"ai","reviewed_at":"2026-11-06T10:47:48.623737+00:00",
+          "created_at":"2026-11-06T10:47:44.268989+00:00"}]
+        """#
+        let rows = try PostgrestClient.Configuration.jsonDecoder.decode([CardReview].self, from: Data(json.utf8))
+        let row = try #require(rows.first)
+        #expect(row.status == .rejected)
+        #expect(row.resolvedBy == "ai")
+        #expect(row.reviewedAt != nil)
+        #expect(PendingReviewsSection.visible(rows, now: row.capturedAt).count == 1)
     }
 
     @Test func inListaNoApprovateERifiutateVecchie() {

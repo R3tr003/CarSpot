@@ -82,13 +82,13 @@ struct ProfileView: View {
             Spacer()
             Button { dismiss() } label: {
                 Image(systemName: "xmark")
-                    .font(CSFont.title(16))
+                    .font(CSFont.title(15))
                     .foregroundStyle(CSColor.ink)
                     .frame(width: CSSize.minTap, height: CSSize.minTap)
                     .glassEffect(.regular, in: .circle)
                     .contentShape(.circle)
             }
-            .buttonStyle(.plain)
+            .buttonStyle(CSPressStyle())
             .accessibilityLabel("Chiudi")
         }
     }
@@ -109,7 +109,7 @@ struct ProfileView: View {
                     .lineLimit(1)
                     .minimumScaleFactor(0.7)
             }
-            Text("Cacciatore Livello \(progress.level)").eyebrow(CSColor.accent)
+            Text("Cacciatore Livello \(progress.level)").eyebrow(CSColor.accent).monospacedDigit()
             levelProgress(progress)
         }
         .frame(maxWidth: .infinity)
@@ -200,7 +200,7 @@ struct ProfileView: View {
         HStack(spacing: CSSpace.md) {
             Image(systemName: "car.side.fill")
                 .font(CSFont.title(18))
-                .foregroundStyle(card.rarity.color)
+                .foregroundStyle(card.rarity.inkColor)
                 .frame(width: CSSpace.lg)
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: CSSpace.xxs / 2) {

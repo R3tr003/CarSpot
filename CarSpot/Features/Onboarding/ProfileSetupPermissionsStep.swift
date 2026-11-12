@@ -32,7 +32,6 @@ struct ProfileSetupPermissionsStep: View {
 
     var body: some View {
         ProfileSetupPage(
-            eyebrow: "PASSO 3 DI 5",
             title: "Due permessi, spiegati bene",
             subtitle: "Servono per giocare al meglio, ma puoi decidere anche più tardi."
         ) {
@@ -136,7 +135,7 @@ struct ProfileSetupPermissionsStep: View {
         private func note(_ text: String) -> some View {
             Text(verbatim: text)
                 .font(CSFont.caption(13))
-                .foregroundStyle(CSColor.accentWarm)
+                .foregroundStyle(CSColor.danger)
                 .fixedSize(horizontal: false, vertical: true)
         }
 

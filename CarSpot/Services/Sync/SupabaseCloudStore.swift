@@ -93,6 +93,32 @@ final class SupabaseCloudStore: CloudStore {
             .value
     }
 
+    func fetchCommunitySpots(minLat: Double, minLon: Double, maxLat: Double, maxLon: Double) async throws -> [CommunitySpot] {
+        try await client.rpc("community_spots", params: [
+            "min_lat": minLat, "min_lon": minLon, "max_lat": maxLat, "max_lon": maxLon,
+        ]).execute().value
+    }
+
+    func fetchCommunityHotspots(minLat: Double, minLon: Double, maxLat: Double, maxLon: Double,
+                                zoneMeters: Int) async throws -> [CommunityHotspot] {
+        // Parametri misti (Double e Int): struct Encodable.
+        struct Params: Encodable {
+            let min_lat, min_lon, max_lat, max_lon: Double
+            let p_zone_m: Int
+        }
+        return try await client.rpc("community_hotspots", params: Params(
+            min_lat: minLat, min_lon: minLon, max_lat: maxLat, max_lon: maxLon, p_zone_m: zoneMeters
+        )).execute().value
+    }
+
+    func fetchCommunityAreas(_ names: [String]) async throws -> [CommunityArea] {
+        try await client.rpc("community_areas", params: ["p_areas": Array(names.prefix(20))]).execute().value
+    }
+
+    func stopCommunitySharing() async throws {
+        try await client.rpc("community_stop_sharing").execute()
+    }
+
     // MARK: - Privato
 
     /// Storage risponde 400 con corpo `{"statusCode":"409","error":"Duplicate",...}` (o 409

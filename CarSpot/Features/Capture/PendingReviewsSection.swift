@@ -10,14 +10,16 @@ struct PendingReviewsSection: View {
     let refreshToken: Bool
 
     @Environment(SyncService.self) private var sync: SyncService?
+    @Environment(\.scenePhase) private var scenePhase
     @State private var reviews: [CardReview] = []
     private let service = AppConfig.makeReviewService()
 
     var body: some View {
-        Group {
+        // VStack e non Group: un Group vuoto non esiste, e il suo `.task` non partirebbe mai.
+        VStack(alignment: .leading, spacing: 0) {
             if !reviews.isEmpty {
                 VStack(alignment: .leading, spacing: CSSpace.xs) {
-                    Text("In verifica")
+                    Text("Verifiche")
                         .font(CSFont.caption(13)).foregroundStyle(CSColor.inkSecondary)
                         .padding(.horizontal, CSSpace.xxs)
                         .accessibilityAddTraits(.isHeader)
@@ -30,9 +32,14 @@ struct PendingReviewsSection: View {
                         }
                     }
                 }
+                .padding(.top, CSSpace.md)
             }
         }
-        .task(id: refreshToken) { await refresh() }
+        // Anche al ritorno nell'app: nel frattempo una verifica può essere stata decisa.
+        .task(id: "\(refreshToken)-\(scenePhase == .active)") {
+            guard scenePhase == .active else { return }
+            await refresh()
+        }
     }
 
     private func row(_ review: CardReview) -> some View {
@@ -74,6 +81,7 @@ struct PendingReviewsSection: View {
             if hadApproved { await sync?.syncNow(force: true) }
         } catch {
             reviewLog.error("Verifiche non caricate: \(error.localizedDescription)")
+            AppServices.errors.record(error, area: .capture, step: "reviews_fetch")
         }
     }
 

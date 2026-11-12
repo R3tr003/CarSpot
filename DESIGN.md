@@ -1,27 +1,27 @@
 ---
 name: CarSpot
-description: Car spotting come gioco di carte collezionabili — notte d'asfalto, vetro nativo, la rarità come unica fonte di colore.
+description: Car spotting come gioco di carte collezionabili — fondi neutri caldi, vetro nativo, carte pastello colorate per rarità e un accento rosa.
 colors:
-  asphalt-base: "#0B0C0F"
-  asphalt-surface: "#14161B"
-  asphalt-elevated: "#1C1F26"
-  ink: "#F4F6FB"
-  ink-secondary: "#A7AEBC"
-  ink-tertiary: "#848B9B"
-  ink-inverse: "#0B0C0F"
-  spotting-cyan: "#1CD5F3"
-  spotting-cyan-deep: "#1592B0"
-  ember-amber: "#FFB23E"
-  glow-top: "#16323A"
-  rarity-comune-light: "#B4BCCB"
-  rarity-comune-dark: "#8A93A6"
-  rarity-rara-light: "#36E2FF"
-  rarity-rara-dark: "#2A7DF0"
-  rarity-epica-light: "#C04BFF"
-  rarity-epica-dark: "#FF4D9D"
-  rarity-leggendaria-gold: "#FFE176"
-  rarity-leggendaria-orange: "#FFA62B"
-  rarity-leggendaria-rose: "#FF5E7E"
+  base: "#100F0E / #F3EFE7"
+  panel: "#161412 / #F3EFE7"
+  group: "#2A2622 / #FFFFFF"
+  hero: "#37322C / #FFFFFF"
+  nested: "#433D37 / #ECE6DB"
+  ink: "#F6F3EF / #151311"
+  ink-secondary: "#C2BCB4 / #55504A"
+  ink-tertiary: "#B1AAA2 / #655F58"
+  ink-inverse: "#0D0C0B / #FFFFFF"
+  accent: "#FF84AE / #B8125A (default; a scelta)"
+  danger: "#FF8A70 / #B42318"
+  success: "#3FD07F / #16773F"
+  rarity-comune: "#A7B0BE"
+  rarity-rara: "#3D8EFF"
+  rarity-epica: "#A259FF"
+  rarity-leggendaria: "#F6B91F"
+  card-comune: "#E4E7EC"
+  card-rara: "#CFE2FF"
+  card-epica: "#E7D8FF"
+  card-leggendaria: "#FFE6A1"
 typography:
   display:
     fontFamily: "SF Pro"
@@ -63,7 +63,7 @@ spacing:
   xxl: "56pt"
 components:
   button-primary:
-    backgroundColor: "{colors.rarity-rara-light}"
+    backgroundColor: "{colors.accent}"
     textColor: "{colors.ink-inverse}"
     typography: "{typography.title}"
     rounded: "{rounded.pill}"
@@ -82,12 +82,12 @@ components:
     rounded: "{rounded.card}"
     padding: "{spacing.lg}"
   spot-card:
-    backgroundColor: "{colors.asphalt-elevated}"
-    textColor: "{colors.ink}"
+    backgroundColor: "{colors.card-<rarità>}"
+    textColor: "#111111"
     rounded: "{rounded.card}"
     padding: "{spacing.md}"
   avatar:
-    backgroundColor: "{colors.spotting-cyan}"
+    backgroundColor: "{colors.accent}"
     textColor: "{colors.ink-inverse}"
     rounded: "{rounded.pill}"
 ---
@@ -99,54 +99,59 @@ se codice e documento divergono, vince il codice e questo file va aggiornato.
 
 ## Overview
 
-**Creative North Star: "Asphalt Premium"** — un parcheggio di notte guardato attraverso
-un vetro: superfici quasi nere e calde, inchiostro freddo, e il colore che appare solo
-quando c'è qualcosa di raro da vedere.
+**Creative North Star: "Carte chiare"** — carte collezionabili vere posate su un tavolo:
+fondi neutri e caldi (nero caldo o avorio), le carte pastello colorate per rarità che
+risaltano in entrambi i temi, un accento rosa per le azioni.
 
 L'interfaccia è un'app da usare per strada, con una mano, spesso in fretta: gerarchie
 corte, un'azione primaria per schermata, numeri grandi e arrotondati che danno il tono
 "gioco". La struttura è quella di Flighty: una mappa persistente sotto, contenuti in
-card scure ancorate in basso, tab bar nativa in Liquid Glass. Il prodotto sono le carte:
+pannelli ancorati in basso, tab bar nativa in Liquid Glass. Il prodotto sono le carte:
 tutto il resto si tiene sobrio perché le carte possano brillare.
 
 **Key Characteristics:**
-- Dark-first, mai nero puro: l'asfalto è `#0B0C0F`, non `#000`.
-- La rarità è la spina dorsale visiva: un colore unico (`Rarity.color`) e un materiale (`Rarity.finish`) per ogni rarità. Niente arcobaleno, niente aloni.
+- Mai nero puro né blu-nero: in scuro il fondo è nero caldo `#100F0E`, in chiaro avorio `#F3EFE7`.
+- La rarità è la spina dorsale visiva: un colore (`Rarity.color`), un fondo carta pastello (`Rarity.cardSurface`) e un materiale (`Rarity.finish`) per ogni rarità. Niente arcobaleno, niente aloni.
 - Vetro solo nativo (`.glassEffect`), mai blur fatto a mano.
 - Tipografia SF Pro (Rounded solo sui numeri di gioco), che scala con Dynamic Type.
-- Motion fisica e breve, senza rimbalzi sulle interazioni frequenti; il "momento wow" è riservato al reveal di una carta rara.
+- Motion fisica e breve, senza rimbalzi sulle interazioni frequenti; tre soli momenti celebrativi: il reveal di una carta (il "momento wow"), il livello superato e, più contenuta, la missione riscattata.
 
 ## Colors
 
-Palette "Nocturne": tre livelli d'asfalto, tre inchiostri, un accent ciano e un ambra
-per le ricompense. I colori saturi appartengono alle rarità.
+Palette "Carte chiare" (scelta il 2026-11-11 al posto di "Nocturne"): fondi neutri caldi, mai
+blu-nero; il colore lo portano le carte, pastello e colorate per rarità anche in scuro, e un solo
+accento rosa. Valori scuro / chiaro. Confronto delle alternative: `design/palette/opzioni.html`.
 
 ### Primary
-- **Spotting Cyan** (`#1CD5F3`, `CSColor.accent`): stato attivo, progresso (livello, obiettivi completati), filtro "Tutte", avatar dell'utente. È il colore del giocatore, non delle carte.
+- **Accento** (`CSColor.accent`, default Rosa `#FF84AE` / `#B8125A`; in Impostazioni 4 preset o qualsiasi colore, che `AccentChoice.readable` scurisce/schiarisce fino a ≥ 4,5:1): azioni, stato attivo, progresso e premi (PE, serie, zoom attivo), avatar. È il colore del giocatore, non delle carte. Testo sopra: `inkInverse`.
+- **A scelta in Impostazioni** (`AccentChoice`, 2026-11-12): Rosa, Lime `#D4FF3A`/`#456B00`, Acqua `#3DD8D0`/`#006A66`, Grafite `#F6F3EF`/`#151311`; ognuno ≥ 4,5:1 come testo e sotto l'etichetta. Esclusi ciano/blu/viola/oro (sembrano rarità), rosso/corallo (errori), verde (completato). `AccentStore` è `@Observable`: leggere `CSColor.accent` in un `body` basta perché il cambio si veda subito; `AppAppearance.applyToWindows()` aggiorna anche la tinta delle finestre (avvisi, controlli UIKit). I colori UIKit già creati (segnaposto della mappa) si aggiornano solo quando si ridisegnano.
+- **Velo d'accento** (`Surface(.hero, tint: CSColor.accent)`): parte da `group` + 10% (scuro) / 8% (chiaro) dell'accento; usato sul blocco livello di Oggi. Le icone delle missioni stanno su un cerchio al 16% dell'accento (o della rarità, per le missioni di rarità).
+- `accentWarm` (ambra) non c'è più: i premi usano `accent`, gli errori e gli avvisi `danger`.
 
-### Secondary
-- **Ember Amber** (`#FFB23E`, `CSColor.accentWarm`): ricompense (PE, valuta, streak) ed errori non bloccanti. Mai per azioni distruttive (quelle usano `role: .destructive` di sistema).
+### Rarità (`Rarity.color`, `Rarity.cardSurface`, `Rarity.inkColor`, `Rarity.finish`) — 2026-11-11
+| | `color` (riempimenti) | `cardSurface` (fondo carta) | `inkColor` scuro / chiaro | Finitura |
+|---|---|---|---|---|
+| Comune | `#A7B0BE` | `#E4E7EC` | `#B8C0CC` / `#4F5866` | opaca, bordo 1 pt all'80% |
+| Rara | `#3D8EFF` | `#CFE2FF` | `#6FAEFF` / `#1453B8` | bordo metallico 2 pt |
+| Epica | `#A259FF` | `#E7D8FF` | `#C391FF` / `#6A2BC4` | bordo foil 2 pt monocromo |
+| Leggendaria | `#F6B91F` | `#FFE6A1` | `#F7C445` / `#7A4F00` | foil oro su tutta la carta + bordo |
 
-### Rarità (`Rarity.color` + `Rarity.finish`) — aggiornato 2026-10-25
-- **Comune** `#B4BCCB` — opaca, bordo 1 pt al 35%.
-- **Rara** `#36E2FF` — bordo metallico 2 pt che si schiarisce con l'inclinazione.
-- **Epica** `#C04BFF` — bordo foil monocromo viola.
-- **Leggendaria** `#FFC14D` — foil oro monocromo su tutta la carta + bordo oro.
 Il riflesso speculare segue l'inclinazione ed è tinto del colore della rarità. `Rarity.gradient` esiste solo per compatibilità e vale `[color]`.
 
-### Neutral
-- **Asfalto** (`#0B0C0F`, `CSColor.base`): sfondo più profondo.
-- **Asfalto rialzato** (`#14161B`, `surface`; `#1C1F26`, `elevated`): sheet, sezioni, base delle carte.
-- **Inchiostro** (`#F4F6FB`, `ink`): testo primario.
-- **Inchiostro secondario** (`#A7AEBC`, `inkSecondary`): testo di supporto, sottotitoli, valori informativi.
-- **Inchiostro terziario** (`#848B9B`, `inkTertiary`): eyebrow e micro-etichette; ≥ 4,5:1 anche su vetro scuro.
-- **Inchiostro inverso** (`#0B0C0F`, `inkInverse`): testo sopra gradienti di rarità, accent e bianco.
-- **Hairline / specular** (bianco 8% / 35%): bordi di vetro e divisori.
+### Neutral (scuro / chiaro)
+- **Fondo** (`#100F0E` / `#F3EFE7`, `CSColor.base`): nero caldo / avorio.
+- **Gradini** (2026-11-12, ≥ 0,04 di luminosità OKLCH fra vicini): **pannello** (`#161412` / `#F3EFE7`, `panel`), **gruppi** (`#2A2622` / bianco, `group` = `surface`), **eroe** (`#37322C` / bianco, `hero` = `elevated`), **annidati** (`#433D37` / `#ECE6DB`, `nested`); divisori bianco 11% / nero 8%.
+- **Inchiostro** (`#F6F3EF` / `#151311`, `ink`); **secondario** (`#C2BCB4` / `#55504A`); **terziario** (`#B1AAA2` / `#655F58`, ≥ 4,5:1 anche su `nested`).
+- **Inchiostro inverso** (`#0D0C0B` / bianco, `inkInverse`): testo sopra `accent`. **`inkOnBright`** (`#0B0C0F`, fisso): testo sopra i colori di rarità.
+- **Errori** `danger` (`#FF8A70` / `#B42318`), sempre con icona o testo (in chiaro è vicino al rosa). **Completato** `success` (`#3FD07F` / `#16773F`).
+- **Hairline / specular** (bianco 11% / 35% in scuro, nero 10% / bianco 80% in chiaro).
 
 ### Named Rules
 **The Rarity Owns Color Rule.** Il colore di rarità compare solo su carte, badge, pallini e testi legati a una rarità. Avatar, header e UI generica usano l'accent o i neutri: se tutto brilla, la Leggendaria non vale niente.
 
-**The No Pure Black Rule.** Nessun `#000` né `.black` come superficie. Ombre e scrim scuri sono ammessi.
+**The No Pure Black Rule.** Nessun `#000` né `.black` come superficie: il fondo scuro è nero caldo `#100F0E`, mai blu-nero. Ombre e scrim scuri sono ammessi.
+
+**The Light Card Rule.** Le carte trovate sono pastello (`Rarity.cardSurface`) in entrambi i temi e forzano lo schema chiaro (`.environment(\.colorScheme, .light)`), così testo, `nested` e `inkColor` dentro la carta usano i valori chiari. Le carte ancora da trovare restano nel tema.
 
 ## Typography
 
@@ -177,7 +182,7 @@ Scala di spaziatura `CSSpace`: 4 · 6 · 10 · 16 · 24 · 36 · 56. Il margine 
 
 ## Elevation & Depth
 
-**Superfici a gradini (2026-10-25).** I blocchi di contenuto delle tab sono `Surface` opache: fondo pannello `panel #0E1014`, gruppi `group #15181E`, blocco eroe `hero #1A1D24`, elementi annidati `nested #232731`. Più chiaro = più in alto; un filo di luce sul bordo superiore (bianco 9% eroe, 6% gruppi); ombra (nero 35%, r 24, y 10) solo sull'eroe e sulle carte. Un solo eroe per schermata; il resto in gruppi con righe e `SurfaceDivider`, statistiche in `KPIStrip` (niente riquadro per numero; etichette in alto, numeri allineati in basso anche quando un'etichetta va su due righe). Il Liquid Glass nativo resta sui controlli (tab bar, pulsanti flottanti, X, pillole dell'header) e su foto/mappa (`GlassPanel` in onboarding): è il livello di navigazione, non il contenuto. Niente aloni colorati da nessuna parte.
+**Superfici a gradini (2026-10-25).** I blocchi di contenuto delle tab sono `Surface` opache: fondo pannello `panel`, gruppi `group`, blocco eroe `hero`, elementi annidati `nested` (valori nella sezione Colors). In scuro più chiaro = più in alto, in chiaro bianco con ombra leggera; un filo di luce sul bordo superiore (bianco 9% eroe, 6% gruppi); ombra (nero 35%, r 24, y 10) solo sull'eroe e sulle carte. Un solo eroe per schermata; il resto in gruppi con righe e `SurfaceDivider`, statistiche in `KPIStrip` (niente riquadro per numero; etichette in alto, numeri allineati in basso anche quando un'etichetta va su due righe). Il Liquid Glass nativo resta sui controlli (tab bar, pulsanti flottanti, X, pillole dell'header) e su foto/mappa (`GlassPanel` in onboarding): è il livello di navigazione, non il contenuto. Niente aloni colorati da nessuna parte.
 
 ### Shadow Vocabulary
 - **Carta** (nero neutro, nessun glow colorato): dettaglio e reveal.
@@ -185,7 +190,7 @@ Scala di spaziatura `CSSpace`: 4 · 6 · 10 · 16 · 24 · 36 · 56. Il margine 
 
 ## Shapes
 
-Forme continue (`style: .continuous`) ovunque. Raggi: 14 per elementi interni (foto nella carta, mini-statistiche, banner), 22 per righe e tile, 28 per carte e pannelli, capsula per pulsanti, chip e badge.
+Forme continue (`style: .continuous`) ovunque. Raggi: 12 per foto e prezzo dentro la carta (concentrici: 28 − 16), 8 per riquadri dentro una `Surface`, 14 per elementi interni (mini-statistiche, banner), 22 per righe e tile, 28 per carte e pannelli, capsula per pulsanti, chip e badge.
 
 ## Components
 
@@ -210,13 +215,19 @@ Forme continue (`style: .continuous`) ovunque. Raggi: 14 per elementi interni (f
 `TabView` nativa di iOS 26 (Liquid Glass autentico, mai sostituita): Oggi, Collezione, Mappa + Cattura come `role: .search`. `SheetHeader`: titolo display + avatar (apre il Profilo) + Condividi solo se c'è un'azione.
 
 ### Spot Card (signature)
-`SpotCardView`: proporzione 0,7; base `elevated → surface` con velo di rarità al 16%; marca come eyebrow nel colore della rarità, modello su massimo 2 righe; foto come miniatura decodificata una volta (ImageIO, ~600 px); materiale per rarità (tabella Rarità), reattivo a dito/giroscopio, fermo con Reduce Motion; "×N" in alto a destra quando il modello ha più copie. In griglia (`RarityFrame` `compact`) il bordo delle rarità non opache è 1,5 pt acceso in alto che si spegne verso il basso (70% → 15%): un bordo pieno ripetuto in fila sembra neon. VoiceOver la legge come un solo elemento: "Marca Modello, anno, rarità, colore".
+`SpotCardView`: proporzione 0,7; fondo pieno `Rarity.cardSurface` (pastello anche in scuro, schema chiaro forzato dentro la carta; ombra nera piena in scuro, leggera in chiaro); marca come eyebrow nel colore della rarità, modello su massimo 2 righe; foto come miniatura decodificata una volta (ImageIO, ~600 px); materiale per rarità (tabella Rarità), reattivo a dito/giroscopio, fermo con Reduce Motion; "×N" in alto a destra quando il modello ha più copie. In griglia (`RarityFrame` `compact`) il bordo delle rarità non opache è 1,5 pt acceso in alto che si spegne verso il basso (70% → 15%): un bordo pieno ripetuto in fila sembra neon. VoiceOver la legge come un solo elemento: "Marca Modello, anno, rarità, colore".
 
 ### Reveal della carta (Cattura)
-Unico momento "rumoroso" dell'app (`CardRevealView`). La foto scattata (già anonimizzata) vola nella finestra della carta con molla senza rimbalzo; una sola vibrazione all'atterraggio, intensità per rarità; da Rara in su la carta si inclina da sola una volta per mostrare il materiale; testi con sfasamento 70 ms; nota nuova / doppione (pila di 2 carte dietro) / "Già vista qui" (stessa auto: 0 punti); "+N PE" statico e barra del livello che avanza una volta. Carta inclinabile col dito e col giroscopio. Tap = stato finale. Con Reduce Motion solo dissolvenze, vibrazione presente. Mai: retro che si gira, aloni, arcobaleno, numeri che rotolano.
+Il momento più "rumoroso" dell'app (`CardRevealView`). La foto scattata (già anonimizzata) vola nella finestra della carta con molla senza rimbalzo; una sola vibrazione all'atterraggio, intensità per rarità; da Rara in su la carta si inclina da sola una volta per mostrare il materiale; testi con sfasamento 70 ms; nota nuova / doppione (pila di 2 carte dietro) / "Già vista qui" (stessa auto: 0 punti); "+N PE" statico e barra del livello che avanza una volta. Carta inclinabile col dito e col giroscopio. Tap = stato finale. Con Reduce Motion solo dissolvenze, vibrazione presente. Mai: retro che si gira, aloni, arcobaleno, numeri che rotolano.
+
+### Livello superato
+`LevelUpCelebration` (agganciata al pannello in `RootShellView`, presentata a tutto schermo con sfondo trasparente). Scatta quando il livello osservato sale (lo decide il server, arriva col sync o col premio locale) e una sola volta per livello: `CelebratedLevels` salva per utente il livello più alto già festeggiato, non festeggia durante il ripristino, più livelli insieme = una sola festa col livello finale. Aspetta ~1 s (prima la missione, poi il livello) e non compare sopra fotocamera, profilo o avvio. Velo `base` al 90%, una carta del livello (proporzione 0,7, bordo accent acceso in alto che si spegne in basso, numero finale grande, "Cacciatore") che entra con molla bounce 0,15; vibrazione `.success` quando si posa; un riflesso diagonale la attraversa una volta (la finitura); testi sfasati; "N PE al livello N+1" se noto; "Continua" e tocco ovunque chiudono, in ogni momento. Reduce Motion o VoiceOver: solo dissolvenza; annuncio "Livello N raggiunto". Niente sblocchi inventati: oggi il livello non sblocca niente. Prova: launch argument `-celebrateLevel N`.
+
+### Missione riscattata
+Feedback contenuto sulla riga (`MissionRow`, solo dopo un tocco su Riscatta, mai per i riscatti arrivati dal cloud): il cerchio si riempie di `success` al 16% e si gonfia appena (1,1, bounce 0,1), la spunta si disegna in 0,35 s, "+N PE" statico in ambra compare sopra "Fatto", sale di 26 pt e svanisce (~1 s), la barra del livello in alto si riempie. Una vibrazione `.success`. Un avanzo riscattato resta visibile 1,6 s, poi sfuma. Reduce Motion: niente salita né gonfiamento, la spunta compare già piena, "+N PE" solo in dissolvenza. VoiceOver: "Missione completata, più N punti esperienza".
 
 ### Motion
-Molle `.spring(duration:bounce:)` con bounce 0 per tutto ciò che è frequente (pagine, filtri, stati, barre: 0,2–0,6 s). Il rimbalzo (bounce ≤ 0,15) è riservato al reveal. Ogni animazione legge `accessibilityReduceMotion`. Le animazioni continue (sfondo a puntini) girano a 30 fps e si fermano in background o con Reduce Motion.
+Molle `.spring(duration:bounce:)` con bounce 0 per tutto ciò che è frequente (pagine, filtri, stati, barre: 0,2–0,6 s). Il rimbalzo (bounce ≤ 0,15) è riservato ai tre momenti celebrativi (reveal, livello superato, missione riscattata). Ogni animazione legge `accessibilityReduceMotion`. Le animazioni continue (sfondo a puntini) girano a 30 fps e si fermano in background o con Reduce Motion.
 
 ## Do's and Don'ts
 
@@ -230,7 +241,7 @@ Molle `.spring(duration:bounce:)` con bounce 0 per tutto ciò che è frequente (
 ### Don't:
 - **Don't** mostrare dati finti come reali: se una funzione non esiste ancora, va nascosta o etichettata "Anteprima".
 - **Don't** usare il colore di rarità fuori da carte, badge e dati di rarità (avatar, header, decorazioni).
-- **Don't** glow/aloni colorati, gradienti arcobaleno, bordi al neon, numeri che rotolano, rimbalzi su UI, fade-in di intere schermate, card identiche in fila (usa un gruppo con divisori).
+- **Don't** glow/aloni colorati, gradienti arcobaleno, bordi al neon, numeri che rotolano, coriandoli, rimbalzi su UI fuori dai tre momenti celebrativi, fade-in di intere schermate, card identiche in fila (usa un gruppo con divisori).
 - **Don't** usare `.system(size:)` per il testo: rompe Dynamic Type.
 - **Don't** sostituire la tab bar nativa o imitare il vetro con blur e opacità.
 - **Don't** mettere testo sotto gli 11 pt, né `inkTertiary` su testo che serve leggere per agire.

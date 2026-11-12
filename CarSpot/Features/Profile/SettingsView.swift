@@ -25,6 +25,9 @@ struct SettingsView: View {
     @State private var showDeleteDialog = false
     @State private var isDeleting = false
     @State private var deleteErrorMessage: String?
+    @AppStorage(AppAppearance.storageKey) private var appearance = AppAppearance.dark
+    /// Opt-in Community: solo lettura qui, si scrive con `SyncService.setCommunitySharing`.
+    @AppStorage(CommunitySharing.enabledKey) private var communitySharing = false
     private let auth = AppServices.auth
     private var showDeleteError: Binding<Bool> {
         Binding(get: { deleteErrorMessage != nil }, set: { if !$0 { deleteErrorMessage = nil } })
@@ -35,9 +38,11 @@ struct SettingsView: View {
             List {
                 accountSection
                 privacySection
+                communitySection
                 permissionsSection
                 generalSection
                 if auth.state != .signedOut { signOutSection }
+                if auth.state != .guest { deleteSection }
             }
             .scrollContentBackground(.hidden)
             .background(CSColor.base)
@@ -91,7 +96,7 @@ struct SettingsView: View {
             HStack(spacing: CSSpace.md) {
                 UserAvatar(size: 48, name: account?.username ?? "", avatar: account?.avatar)
                 VStack(alignment: .leading, spacing: CSSpace.xxs) {
-                    Text(auth.personName?.fullName ?? String(localized: "Spotter"))
+                    Text((auth.personName?.fullName).flatMap { $0.isEmpty ? nil : $0 } ?? String(localized: "Spotter"))
                         .font(CSFont.title(17))
                         .foregroundStyle(CSColor.ink)
                     if let username = account?.username, !username.isEmpty {
@@ -110,18 +115,22 @@ struct SettingsView: View {
                 LabeledContent("Nome e cognome", value: auth.personName?.fullName ?? "")
             }
 
-            if auth.state != .guest {
-                Button(role: .destructive) {
-                    showDeleteDialog = true
-                } label: {
-                    HStack {
-                        Text("Elimina account")
-                        Spacer()
-                        if isDeleting { ProgressView() }
-                    }
+        }
+    }
+
+    /// In fondo, da sola: l'azione più grave della schermata.
+    private var deleteSection: some View {
+        Section {
+            Button(role: .destructive) {
+                showDeleteDialog = true
+            } label: {
+                HStack {
+                    Text("Elimina account")
+                    Spacer()
+                    if isDeleting { ProgressView() }
                 }
-                .disabled(isDeleting || isSigningOut)
             }
+            .disabled(isDeleting || isSigningOut)
         }
     }
 
@@ -152,6 +161,24 @@ struct SettingsView: View {
         }
     }
 
+    private var communitySection: some View {
+        Section {
+            Toggle("Mostra i miei spot nella Community", isOn: Binding(
+                get: { communitySharing },
+                set: { on in
+                    if let sync {
+                        Task { await sync.setCommunitySharing(on) }
+                    } else {
+                        CommunitySharing.setEnabled(on)
+                    }
+                    communitySharing = on
+                }
+            ))
+        } footer: {
+            Text("Gli altri vedono le auto che catturi da ora in poi, in un punto approssimato a circa \(Int(CommunityCell.sizeMeters)) m. Il punto esatto resta sul tuo iPhone. Spegnendo, togliamo quelli già condivisi.")
+        }
+    }
+
     private static func trackAnalyticsToggle(on: Bool) {
         AppServices.errors.metric(count: "settings.toggle",
                                   attributes: ["setting": "analytics", "value": on ? "on" : "off"])
@@ -171,8 +198,73 @@ struct SettingsView: View {
         }
     }
 
+    /// Accento: quattro preset + selettore di sistema con tutti i colori (griglia, spettro,
+    /// cursori). Il colore libero passa da `AccentChoice.readable`: resta leggibile.
+    private var accentRow: some View {
+        let store = AccentStore.shared
+        return LabeledContent("Accento") {
+            HStack(spacing: 0) {
+                ForEach(AccentChoice.allCases) { choice in
+                    let selected = store.customHex == nil && store.choice == choice
+                    Button {
+                        store.choice = choice
+                        AppServices.errors.metric(count: "settings.toggle",
+                                                  attributes: ["setting": "accent", "value": .string(choice.rawValue)])
+                    } label: {
+                        Circle()
+                            .fill(choice.color)
+                            .frame(width: 26, height: 26)
+                            .overlay {
+                                // Anello sulla scelta corrente: si vede anche con l'accento Grafite.
+                                if selected { Circle().strokeBorder(CSColor.ink, lineWidth: 2).padding(-5) }
+                            }
+                            .frame(width: CSSize.minTap, height: CSSize.minTap)
+                            .contentShape(.rect)
+                    }
+                    .buttonStyle(CSPressStyle())
+                    .accessibilityLabel(choice.title)
+                    .accessibilityAddTraits(selected ? .isSelected : [])
+                }
+                ColorPicker("Colore personalizzato", selection: customAccent, supportsOpacity: false)
+                    .labelsHidden()
+                    .overlay {
+                        if store.customHex != nil {
+                            Circle().strokeBorder(CSColor.ink, lineWidth: 2).frame(width: 36, height: 36)
+                                .allowsHitTesting(false)
+                        }
+                    }
+                    .frame(width: CSSize.minTap, height: CSSize.minTap)
+                    .accessibilityAddTraits(store.customHex != nil ? .isSelected : [])
+            }
+        }
+        .foregroundStyle(CSColor.ink)
+        .sensoryFeedback(.selection, trigger: store.choice)
+    }
+
+    /// Il selettore mostra il colore scelto così com'è; l'app usa la sua versione leggibile.
+    private var customAccent: Binding<Color> {
+        let store = AccentStore.shared
+        return Binding {
+            store.customHex.map { Color(hex: $0) } ?? store.choice.color
+        } set: { color in
+            var (r, g, b): (CGFloat, CGFloat, CGFloat) = (0, 0, 0)
+            UIColor(color).getRed(&r, green: &g, blue: &b, alpha: nil)
+            let byte = { (c: CGFloat) in UInt32((min(max(c, 0), 1) * 255).rounded()) }
+            store.customHex = byte(r) << 16 | byte(g) << 8 | byte(b)
+        }
+    }
+
     private var generalSection: some View {
         Section("Generali") {
+            Picker("Aspetto", selection: $appearance) {
+                ForEach(AppAppearance.allCases) { Text($0.title).tag($0) }
+            }
+            .foregroundStyle(CSColor.ink)
+            .onChange(of: appearance) { _, value in
+                AppServices.errors.metric(count: "settings.toggle",
+                                          attributes: ["setting": "appearance", "value": .string(value.rawValue)])
+            }
+            accentRow
             Button(action: openSystemSettings) {
                 LabeledContent("Lingua", value: languageName)
             }
@@ -206,7 +298,7 @@ struct SettingsView: View {
                     .foregroundStyle(CSColor.ink)
                 Spacer()
                 Text(granted ? "Consentito" : (undecided ? "Da chiedere" : "Negato"))
-                    .foregroundStyle(granted ? CSColor.inkSecondary : CSColor.accentWarm)
+                    .foregroundStyle(granted ? CSColor.inkSecondary : CSColor.danger)
                 Image(systemName: "arrow.up.right")
                     .font(CSFont.caption(12))
                     .foregroundStyle(CSColor.inkTertiary)
@@ -327,7 +419,7 @@ struct PersonNameEditor: View {
                     .textInputAutocapitalization(.words)
             } footer: {
                 if let errorMessage {
-                    Text(errorMessage).foregroundStyle(CSColor.accentWarm)
+                    Text(errorMessage).foregroundStyle(CSColor.danger)
                 } else {
                     Text("Resta privato: non lo vedono gli altri spotter.")
                 }
@@ -339,11 +431,10 @@ struct PersonNameEditor: View {
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .confirmationAction) {
-                if saving {
-                    ProgressView()
-                } else {
-                    Button("Salva", action: save).disabled(!canSave)
-                }
+                Button("Salva", action: save)
+                    .disabled(!canSave || saving)
+                    .opacity(saving ? 0 : 1)
+                    .overlay { if saving { ProgressView() } }
             }
         }
     }
@@ -366,7 +457,12 @@ struct PersonNameEditor: View {
     }
 }
 
-#Preview {
+#Preview("Scuro") {
     SettingsView()
         .preferredColorScheme(.dark)
+}
+
+#Preview("Chiaro") {
+    SettingsView()
+        .preferredColorScheme(.light)
 }

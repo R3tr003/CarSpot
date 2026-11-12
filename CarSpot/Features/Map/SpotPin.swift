@@ -24,11 +24,37 @@ struct SpotPin: Identifiable, Equatable, Sendable {
     }
 }
 
+/// Segnaposto con una rarità (per il colore dei gruppi).
+protocol RarityAnnotation: MKAnnotation {
+    var rarity: Rarity { get }
+}
+
 /// Segnaposto sulla `MKMapView`.
-final class SpotAnnotation: NSObject, MKAnnotation {
+final class SpotAnnotation: NSObject, RarityAnnotation {
     let pin: SpotPin
     var coordinate: CLLocationCoordinate2D { pin.coordinate }
+    var rarity: Rarity { pin.rarity }
     init(pin: SpotPin) { self.pin = pin }
+}
+
+/// Spot di un altro utente: al centro della sua cella (~50 m), mai la posizione esatta.
+final class CommunityAnnotation: NSObject, RarityAnnotation {
+    let spot: CommunitySpot
+    let rarity: Rarity
+    let coordinate: CLLocationCoordinate2D
+
+    init(spot: CommunitySpot) {
+        self.spot = spot
+        rarity = Rarity(rawValue: spot.rarity) ?? .comune
+        coordinate = CLLocationCoordinate2D(latitude: spot.cellLat, longitude: spot.cellLon)
+    }
+
+    /// "Ferrari 488, rarità Epica, Vanchiglia, spot della Community".
+    var spokenLabel: String {
+        let parts = ["\(spot.make) \(spot.model)", String(localized: "rarità \(rarity.localizedName)"),
+                     spot.spottedArea ?? "", String(localized: "spot della Community")]
+        return parts.filter { !$0.isEmpty }.joined(separator: ", ")
+    }
 }
 
 /// Tiene allineati i segnaposti della mappa alle carte in SwiftData, senza ricreare la
@@ -40,11 +66,15 @@ final class SpotAnnotation: NSObject, MKAnnotation {
 /// rumore e gonfierebbero i raggruppamenti.
 struct MapPinsFeed: View {
     let host: MapHost
+    /// Filtro della tab Mappa (nil = tutte le rarità).
+    let rarity: Rarity?
 
     @Query private var cards: [StoredCard]
+    @Environment(\.modelContext) private var modelContext
 
-    init(host: MapHost) {
+    init(host: MapHost, rarity: Rarity?) {
         self.host = host
+        self.rarity = rarity
         var descriptor = FetchDescriptor<StoredCard>(
             predicate: #Predicate { $0.latitude != nil && $0.longitude != nil && !$0.isRepeat })
         // La foto (file esterno) non serve alla mappa: non si carica.
@@ -56,7 +86,7 @@ struct MapPinsFeed: View {
 
     private var pins: [SpotPin] {
         cards.compactMap { card in
-            guard let spot = card.spotCoordinate else { return nil }
+            guard let spot = card.spotCoordinate, rarity == nil || card.rarity == rarity else { return nil }
             return SpotPin(id: card.id, latitude: spot.latitude, longitude: spot.longitude,
                            rarity: card.rarity, title: "\(card.make) \(card.model)",
                            area: card.spottedArea)
@@ -67,6 +97,7 @@ struct MapPinsFeed: View {
         Color.clear
             .accessibilityHidden(true)
             .onChange(of: pins, initial: true) { _, new in
+                host.modelContainer = modelContext.container
                 host.apply(pins: new)
             }
     }

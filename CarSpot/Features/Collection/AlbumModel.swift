@@ -5,6 +5,7 @@ import Observation
 private struct AlbumResult: Sendable {
     let sections: [AlbumSection]
     let stats: AlbumStats
+    let suggestions: CarSuggestions
 }
 
 /// Abbinamento carte-catalogo fuori dal main actor (serve anche al dettaglio del modello).
@@ -17,7 +18,8 @@ func makeAlbumMatches(cards: [OwnedCard], matcher: CatalogMatcher) async -> Albu
 private func buildAlbum(index: CatalogIndex, matches: AlbumMatches,
                         filters: AlbumFilters, now: Date) async -> AlbumResult {
     let result = AlbumBuilder.build(index: index, matches: matches, filters: filters, now: now)
-    return AlbumResult(sections: result.sections, stats: result.stats)
+    let suggestions = CarSuggester.suggest(index: index) { !matches.cards(forModel: $0).isEmpty }
+    return AlbumResult(sections: result.sections, stats: result.stats, suggestions: suggestions)
 }
 
 /// Filtri attivi, nell'ordine in cui l'utente li ha accesi (serve a "togli l'ultimo").
@@ -50,6 +52,8 @@ final class AlbumModel {
     private(set) var searchText = ""
     private(set) var sections: [AlbumSection] = []
     private(set) var stats = AlbumStats()
+    /// Auto da cercare in testa all'album.
+    private(set) var carSuggestions = CarSuggestions()
     /// `false` finché il catalogo non è pronto: la vista mostra lo skeleton dell'album.
     private(set) var isReady = false
     private(set) var hasCards = false
@@ -242,6 +246,7 @@ final class AlbumModel {
             let entries = AlbumIndexBar.entries(for: result.sections)
             self.sections = result.sections
             self.stats = result.stats
+            if self.carSuggestions != result.suggestions { self.carSuggestions = result.suggestions }
             self.indexEntries = entries
             self.isReady = true
             self.refreshCountries(index)

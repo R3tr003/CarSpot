@@ -14,7 +14,6 @@ struct ProfileSetupPhotoStep: View {
 
     var body: some View {
         ProfileSetupPage(
-            eyebrow: "PASSO 4 DI 5",
             title: "La tua foto",
             subtitle: "Così gli altri spotter ti riconoscono in classifica. Puoi cambiarla quando vuoi dal profilo."
         ) {
@@ -43,7 +42,7 @@ struct ProfileSetupPhotoStep: View {
                 if let message = photoError ?? errorMessage {
                     Text(message)
                         .font(CSFont.caption(13))
-                        .foregroundStyle(CSColor.accentWarm)
+                        .foregroundStyle(CSColor.danger)
                         .multilineTextAlignment(.center)
                 }
             }

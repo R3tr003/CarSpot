@@ -35,17 +35,12 @@ struct CodeSignInView: View {
     var body: some View {
         ZStack {
             CSColor.base.ignoresSafeArea()
-            RadialGradient(
-                colors: [Rarity.rara.primary.opacity(0.22), .clear],
-                center: .top, startRadius: 4, endRadius: 380
-            )
-            .ignoresSafeArea()
 
             VStack(alignment: .leading, spacing: CSSpace.lg) {
                 topBar
 
                 VStack(alignment: .leading, spacing: CSSpace.sm) {
-                    Text(stepEyebrow).eyebrow(Rarity.rara.primary)
+                    Text(stepEyebrow).eyebrow(CSColor.accent)
                     Text(title)
                         .font(CSFont.display(30))
                         .foregroundStyle(CSColor.ink)
@@ -69,7 +64,6 @@ struct CodeSignInView: View {
             .padding(.horizontal, CSSpace.lg)
             .padding(.top, CSSpace.md)
         }
-        .preferredColorScheme(.dark)
         .presentationDetents([.large])
         .interactiveDismissDisabled(working)
         .sensoryFeedback(.error, trigger: errorMessage) { _, new in new != nil }
@@ -97,8 +91,9 @@ struct CodeSignInView: View {
                         .foregroundStyle(CSColor.ink)
                         .frame(minWidth: CSSize.minTap, minHeight: CSSize.minTap)
                         .glassEffect(.regular, in: .circle)
+                        .contentShape(.circle)
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(CSPressStyle())
                 .accessibilityLabel(changeTitle)
             }
             Spacer()
@@ -108,8 +103,9 @@ struct CodeSignInView: View {
                     .foregroundStyle(CSColor.ink)
                     .frame(minWidth: CSSize.minTap, minHeight: CSSize.minTap)
                     .glassEffect(.regular, in: .circle)
+                    .contentShape(.circle)
             }
-            .buttonStyle(.plain)
+            .buttonStyle(CSPressStyle())
             .accessibilityLabel("Chiudi")
         }
         .disabled(working)
@@ -211,6 +207,9 @@ struct CodeSignInView: View {
                     .foregroundStyle(CSColor.ink)
                     .tint(CSColor.accent)
                     .accessibilityLabel("Codice di verifica a 6 cifre")
+                    .overlay(alignment: .trailing) {
+                        if working { ProgressView().tint(CSColor.accent) }
+                    }
                     .onChange(of: code) { _, new in
                         let digits = String(new.filter(\.isNumber).prefix(Self.codeLength))
                         if digits != new { code = digits; return }
@@ -224,6 +223,7 @@ struct CodeSignInView: View {
             Button(action: resend) {
                 Text(resendTitle)
                     .font(CSFont.body(16))
+                    .monospacedDigit()
                     .foregroundStyle(resendRemaining > 0 ? CSColor.inkSecondary : CSColor.accent)
                     .frame(maxWidth: .infinity, minHeight: CSSize.minTap)
             }
@@ -241,7 +241,7 @@ struct CodeSignInView: View {
         if let errorMessage {
             Text(errorMessage)
                 .font(CSFont.caption(13))
-                .foregroundStyle(CSColor.accentWarm)
+                .foregroundStyle(CSColor.danger)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .accessibilityLabel("Errore: \(errorMessage)")
                 .transition(.opacity)
@@ -251,15 +251,19 @@ struct CodeSignInView: View {
     // MARK: - Azioni
 
     private func sendCode() {
+        // Subito al passo del codice: l'invio (~1 s) finisce mentre l'utente apre la mail o gli SMS.
+        // Se fallisce si torna all'identificatore con l'errore.
+        step = .code
+        code = ""
         run {
             do {
                 try await AppServices.auth.startCodeSignIn(channel, identifier: identifier)
             } catch {
                 trackFailure(error)
+                step = .identifier
+                focus = .identifier
                 throw error
             }
-            step = .code
-            code = ""
             startCountdown()
         }
     }

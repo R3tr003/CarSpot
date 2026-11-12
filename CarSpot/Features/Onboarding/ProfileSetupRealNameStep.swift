@@ -25,7 +25,6 @@ struct ProfileSetupRealNameStep: View {
 
     var body: some View {
         ProfileSetupPage(
-            eyebrow: "PASSO 1 DI 5",
             title: "Come ti chiami?",
             subtitle: "Resta privato: non lo vedono gli altri spotter."
         ) {
@@ -37,7 +36,7 @@ struct ProfileSetupRealNameStep: View {
                 if let errorMessage {
                     Text(errorMessage)
                         .font(CSFont.caption(13))
-                        .foregroundStyle(CSColor.accentWarm)
+                        .foregroundStyle(CSColor.danger)
                         .multilineTextAlignment(.center)
                 }
             }

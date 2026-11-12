@@ -5,12 +5,14 @@ struct CatalogChanges: Sendable {
     var makes: [CatalogMake] = []
     var models: [CatalogModel] = []
     var variants: [CatalogVariant] = []
+    /// Schede dei modelli (0016): niente cancellazioni proprie, spariscono col modello.
+    var details: [CatalogModelDetails] = []
     var deletedMakeIds: Set<String> = []
     var deletedModelIds: Set<String> = []
     var deletedVariantIds: Set<String> = []
 
     var isEmpty: Bool {
-        makes.isEmpty && models.isEmpty && variants.isEmpty
+        makes.isEmpty && models.isEmpty && variants.isEmpty && details.isEmpty
             && deletedMakeIds.isEmpty && deletedModelIds.isEmpty && deletedVariantIds.isEmpty
     }
 }
@@ -27,26 +29,29 @@ extension CatalogSnapshot {
             version: version,
             generatedAt: generatedAt,
             imageBaseURL: imageBaseURL,
-            makes: Self.upsert(makes, with: c.makes, removing: c.deletedMakeIds),
-            models: Self.upsert(models, with: c.models, removing: c.deletedModelIds),
-            variants: Self.upsert(variants, with: c.variants, removing: c.deletedVariantIds)
+            makes: Self.upsert(makes, with: c.makes, removing: c.deletedMakeIds, id: \.id),
+            models: Self.upsert(models, with: c.models, removing: c.deletedModelIds, id: \.id),
+            variants: Self.upsert(variants, with: c.variants, removing: c.deletedVariantIds, id: \.id),
+            details: details == nil && c.details.isEmpty
+                ? nil
+                : Self.upsert(details ?? [], with: c.details, removing: c.deletedModelIds, id: \.modelId)
         )
     }
 
-    private static func upsert<T: Identifiable>(_ current: [T], with updates: [T],
-                                                removing removed: Set<String>) -> [T] where T.ID == String {
+    private static func upsert<T>(_ current: [T], with updates: [T], removing removed: Set<String>,
+                                  id: KeyPath<T, String>) -> [T] {
         var result = current
         var position: [String: Int] = [:]
         position.reserveCapacity(current.count)
-        for (i, item) in current.enumerated() { position[item.id] = i }
+        for (i, item) in current.enumerated() { position[item[keyPath: id]] = i }
         for item in updates {
-            if let i = position[item.id] {
+            if let i = position[item[keyPath: id]] {
                 result[i] = item
             } else {
-                position[item.id] = result.count
+                position[item[keyPath: id]] = result.count
                 result.append(item)
             }
         }
-        return removed.isEmpty ? result : result.filter { !removed.contains($0.id) }
+        return removed.isEmpty ? result : result.filter { !removed.contains($0[keyPath: id]) }
     }
 }

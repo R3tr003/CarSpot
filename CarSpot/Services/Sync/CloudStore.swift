@@ -20,6 +20,10 @@ struct CloudCard: Codable, Sendable {
     let isRepeat: Bool?
     /// Cursore del pull, impostato dal server: solo in lettura (escluso dall'encode).
     let createdAt: Date?
+    /// Centro della cella Community (~50 m, `CommunityCell`): solo se l'utente condivide.
+    /// Mai la coordinata esatta. Non si riporta mai nella carta locale.
+    var cellLat: Double? = nil
+    var cellLon: Double? = nil
 
     enum CodingKeys: String, CodingKey {
         case id, make, model, year, rarity, power, agility, presence
@@ -30,6 +34,8 @@ struct CloudCard: Codable, Sendable {
         case spottedArea = "spotted_area"
         case capturedAt = "captured_at"
         case createdAt = "created_at"
+        case cellLat = "cell_lat"
+        case cellLon = "cell_lon"
     }
 
     func encode(to encoder: any Encoder) throws {
@@ -48,7 +54,79 @@ struct CloudCard: Codable, Sendable {
         try c.encodeIfPresent(spottedArea, forKey: .spottedArea)
         try c.encode(capturedAt, forKey: .capturedAt)
         try c.encode(isRepeat ?? false, forKey: .isRepeat)
+        try c.encodeIfPresent(cellLat, forKey: .cellLat)
+        try c.encodeIfPresent(cellLon, forKey: .cellLon)
     }
+}
+
+/// Spot di un altro utente per la mappa Community: posizione = centro cella, giorno senza ora.
+struct CommunitySpot: Decodable, Sendable, Identifiable, Equatable {
+    let id: UUID
+    let cellLat: Double
+    let cellLon: Double
+    let make: String
+    let model: String
+    let rarity: String
+    let spottedArea: String?
+    /// "yyyy-MM-dd".
+    let spottedOn: String
+
+    enum CodingKeys: String, CodingKey {
+        case id, make, model, rarity
+        case cellLat = "cell_lat"
+        case cellLon = "cell_lon"
+        case spottedArea = "spotted_area"
+        case spottedOn = "spotted_on"
+    }
+}
+
+/// Zona calda della Community: dove si scatta di più e escono le auto più rare (solo con
+/// almeno 3 spotter, ultimi 30 giorni). Centro = media dei centri cella, mai un punto esatto.
+struct CommunityHotspot: Decodable, Sendable, Identifiable, Equatable {
+    let centerLat: Double
+    let centerLon: Double
+    let cars: Int
+    let spotters: Int
+    /// Auto da Rara in su.
+    let rareCars: Int
+    let topRarity: String
+    /// Auto pesate per rarità (Comune 1, Rara 2, Epica 4, Leggendaria 8).
+    let score: Int
+    /// Il quartiere più frequente nella zona.
+    let area: String?
+
+    var id: String { "\(centerLat),\(centerLon)" }
+
+    enum CodingKeys: String, CodingKey {
+        case cars, spotters, score, area
+        case centerLat = "center_lat"
+        case centerLon = "center_lon"
+        case rareCars = "rare_cars"
+        case topRarity = "top_rarity"
+    }
+}
+
+/// Riepilogo Community di un quartiere (solo con almeno 3 spotter, ultimi 30 giorni).
+struct CommunityArea: Decodable, Sendable, Identifiable, Equatable {
+    struct Recent: Decodable, Sendable, Equatable {
+        let make: String
+        let model: String
+        let rarity: String
+        let spottedOn: String
+
+        enum CodingKeys: String, CodingKey {
+            case make, model, rarity
+            case spottedOn = "spotted_on"
+        }
+    }
+
+    let area: String
+    let spotters: Int
+    let cars: Int
+    let rarest: String
+    let recent: [Recent]?
+
+    var id: String { area }
 }
 
 /// Valori di gioco assegnati dal server (xp/valuta/livello): il client li legge soltanto.
@@ -114,4 +192,13 @@ protocol CloudStore: Sendable {
     func fetchBadges() async throws -> [String]
     /// Missioni comuni con `ends_on >= day` ("yyyy-MM-dd").
     func fetchCommunityMissions(endingAfter day: String) async throws -> [CommunityMission]
+    /// Spot condivisi dagli altri nel riquadro (lato max 0,5°, il server limita a 300).
+    func fetchCommunitySpots(minLat: Double, minLon: Double, maxLat: Double, maxLon: Double) async throws -> [CommunitySpot]
+    /// Zone calde nel riquadro (lato max 0,5°), raggruppate in zone di `zoneMeters`.
+    func fetchCommunityHotspots(minLat: Double, minLon: Double, maxLat: Double, maxLon: Double,
+                                zoneMeters: Int) async throws -> [CommunityHotspot]
+    /// Riepiloghi dei quartieri indicati (max 20 nomi).
+    func fetchCommunityAreas(_ names: [String]) async throws -> [CommunityArea]
+    /// Cancella dal server le celle Community delle proprie carte.
+    func stopCommunitySharing() async throws
 }

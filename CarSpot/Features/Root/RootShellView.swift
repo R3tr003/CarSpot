@@ -13,22 +13,30 @@ struct RootShellView: View {
     var isLocked = false
     @State private var selection: Screen = Self.initialScreen
     @State private var mapHost = MapHost()
-    @State private var location = LocationManager()
+    /// Creato nel `.task`: il valore iniziale di `@State` si rivaluta a ogni init del guscio.
+    @State private var location: LocationManager?
     /// Pannello aperto dal menu dell'avatar.
     @State private var accountSheet: AccountSheet?
     @State private var showCapture = Self.startsOnCapture
     @State private var detent: PresentationDetent = Self.mediumDetent
     /// Carte del segnaposto (o gruppo) toccato sulla mappa; vuoto = pannello normale.
     @State private var spotIDs: [UUID] = []
+    /// Filtro di rarità della tab Mappa, applicato anche ai segnaposto (nil = tutte).
+    @State private var mapRarity: Rarity?
+    /// Spot della Community toccati sulla mappa; vuoto = nessuno.
+    @State private var communitySpots: [CommunitySpot] = []
     /// Il pannello compare insieme alla mappa, senza scivolare dal basso: mai mappa vuota.
     @State private var panelShown = false
     /// Quando il guscio è comparso: misura quanto resta bloccato in attesa del profilo.
     @State private var appearedAt = Date.now
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @AppStorage(AppAppearance.storageKey) private var appearance = AppAppearance.dark
 
     /// Piccola: solo titolo + tab bar (come Flighty). Media: metà mappa. Alta: sotto l'isola.
-    private static let smallDetent = PresentationDetent.height(200)
-    private static let mediumDetent = PresentationDetent.fraction(0.5)
+    private static let smallHeight: CGFloat = 200
+    private static let mediumFraction: CGFloat = 0.5
+    private static let smallDetent = PresentationDetent.height(smallHeight)
+    private static let mediumDetent = PresentationDetent.fraction(mediumFraction)
 
     enum AccountSheet: String, Identifiable {
         case profile, settings
@@ -66,16 +74,26 @@ struct RootShellView: View {
         // quindi riceve tutti i tocchi fuori dal pannello.
         MapSlot(host: mapHost, isActive: true)
             .ignoresSafeArea()
-            .background { MapPinsFeed(host: mapHost) }
+            .background { MapPinsFeed(host: mapHost, rarity: mapRarity) }
             #if DEBUG
             .background { DebugMapPinSeeder() }
             #endif
-            .task { location.request() }
+            .task {
+                let manager = LocationManager()
+                location = manager
+                manager.request()
+            }
             .onAppear {
                 var instant = Transaction()
                 instant.disablesAnimations = true
                 withTransaction(instant) { panelShown = true }
                 let selection = $spotIDs
+                let community = $communitySpots
+                mapHost.onCommunitySelection = { spots in
+                    withAnimation(Self.spotAnimation(reduceMotion: UIAccessibility.isReduceMotionEnabled)) {
+                        community.wrappedValue = spots
+                    }
+                }
                 mapHost.onSelectionChange = { ids in
                     if !ids.isEmpty { AppServices.analytics.track(.mapPinTapped(clusterSize: ids.count)) }
                     withAnimation(Self.spotAnimation(reduceMotion: UIAccessibility.isReduceMotionEnabled)) {
@@ -91,18 +109,20 @@ struct RootShellView: View {
     private var panel: some View {
         TabView(selection: tabSelection) {
             Tab("Oggi", systemImage: "sun.max.fill", value: .today) {
-                TodayView()
+                TodayView().background(CSColor.panel)
             }
-            Tab("Collezione", systemImage: "square.grid.2x2.fill", value: .collection) {
-                CollectionView()
+            Tab("Garage", systemImage: "car.fill", value: .collection) {
+                CollectionView(onCapture: { showCapture = true }).background(CSColor.panel)
             }
             Tab("Mappa", systemImage: "map.fill", value: .territory) {
-                TerritoryView()
+                TerritoryView(host: mapHost, rarity: $mapRarity, onCapture: { showCapture = true })
+                    .background(CSColor.panel)
             }
             // Il cerchio camera a destra è una tab vera (la cronologia degli scatti); toccarla
             // apre anche la fotocamera a tutto schermo, che non sta in un pannello ridimensionabile.
             Tab("Cattura", systemImage: "camera.viewfinder", value: .capture, role: .search) {
                 CaptureHistoryView(onShoot: { showCapture = true }, isCameraPresented: showCapture)
+                    .background(CSColor.panel)
             }
         }
         .tabBarMinimizeBehavior(.onScrollDown)
@@ -118,11 +138,19 @@ struct RootShellView: View {
                 MapSpotPanel(ids: spotIDs, onClose: closeSpot, onOpenDetail: { detent = .large })
                     .id(spotIDs)
                     .transition(.opacity)
+            } else if !communitySpots.isEmpty {
+                CommunitySpotPanel(spots: communitySpots, onClose: closeSpot)
+                    .id(communitySpots.map(\.id))
+                    .transition(.opacity)
             }
         }
+        .onChange(of: communitySpots.isEmpty) { _, empty in
+            if !empty, detent != Self.mediumDetent { detent = Self.mediumDetent }
+        }
         .onChange(of: spotIDs) { old, new in
-            // Dal pannello piccolo la carta non si leggerebbe: si apre a metà.
-            if old.isEmpty, !new.isEmpty, detent == Self.smallDetent { detent = Self.mediumDetent }
+            // Lo spot si apre a metà: da piccolo non si leggerebbe, da alto (scelto
+            // dall'elenco della tab Mappa) coprirebbe la mappa appena inquadrata.
+            if old.isEmpty, !new.isEmpty, detent != Self.mediumDetent { detent = Self.mediumDetent }
         }
         .environment(\.openProfile, AccountAction { accountSheet = .profile })
         .environment(\.openSettings, AccountAction { accountSheet = .settings })
@@ -134,6 +162,11 @@ struct RootShellView: View {
             AppServices.errors.metric(count: "panel.detent", attributes: ["detent": .string(Self.detentName(new))])
             AppServices.analytics.track(.panelDetentChanged(detent: Self.detentName(new)))
         }
+        // La mappa centra "La mia posizione" e le inquadrature sopra il pannello.
+        .onChange(of: detent, initial: true) { _, new in
+            mapHost.setPanel(new == Self.smallDetent ? .height(Self.smallHeight)
+                             : new == Self.mediumDetent ? .fraction(Self.mediumFraction) : .full)
+        }
         // La mappa resta interattiva a ogni altezza; il pannello non si chiude mai.
         .presentationBackgroundInteraction(.enabled)
         .interactiveDismissDisabled()
@@ -141,7 +174,8 @@ struct RootShellView: View {
         .presentationContentInteraction(.resizes)
         .presentationBackground(CSColor.panel)
         .presentationDragIndicator(.visible)
-        .preferredColorScheme(.dark)
+        // Lo schema va dichiarato dentro ogni presentazione: quello della radice non ci arriva.
+        .preferredColorScheme(appearance.colorScheme)
         .onChange(of: accountSheet) { _, sheet in
             guard let sheet else { return }
             Self.trackScreen(sheet.rawValue)
@@ -155,7 +189,7 @@ struct RootShellView: View {
                 switch sheet {
                 case .profile:
                     ZStack {
-                        AsphaltBackground(tint: Rarity.leggendaria.primary)
+                        CSColor.base.ignoresSafeArea()
                         ProfileView()
                     }
                 case .settings:
@@ -163,16 +197,21 @@ struct RootShellView: View {
                 }
             }
             .presentationDragIndicator(.visible)
-            .preferredColorScheme(.dark)
+            .preferredColorScheme(appearance.colorScheme)
         }
         .fullScreenCover(isPresented: $showCapture) {
+            // La camera resta scura in entrambi i temi.
             CaptureView()
                 .preferredColorScheme(.dark)
         }
+        .levelUpCelebration(paused: showCapture || accountSheet != nil || isLocked)
     }
 
     private func closeSpot() {
-        withAnimation(Self.spotAnimation(reduceMotion: reduceMotion)) { spotIDs = [] }
+        withAnimation(Self.spotAnimation(reduceMotion: reduceMotion)) {
+            spotIDs = []
+            communitySpots = []
+        }
         mapHost.deselectAll()
     }
 

@@ -50,4 +50,30 @@ struct CatalogMergeTests {
         #expect(index.model(id: "ferrari-f8") == nil)
         #expect(index.modelCount == TestCatalog.index.modelCount - 2)
     }
+
+    @Test func schedeUpsertERimozioneColModello() throws {
+        let base = TestCatalog.snapshot
+        let later = TestCatalog.date.addingTimeInterval(7_200)
+        func details(_ id: String, _ text: String, _ date: Date) -> CatalogModelDetails {
+            CatalogModelDetails(modelId: id, segment: .c, powertrains: [.petrol], powerKwMin: nil, powerKwMax: nil,
+                                topSpeedKmh: nil, accelerationS: nil, lengthMm: 4284, weightKg: nil, seats: nil,
+                                priceEurFrom: nil, unitsBuilt: nil, designer: nil, builtIn: ["DE"], generations: [],
+                                descriptionIt: text, descriptionEn: nil, funFactIt: nil, funFactEn: nil,
+                                dataQuality: "verified", updatedAt: date)
+        }
+
+        let added = base.merging(CatalogChanges(details: [details("volkswagen-golf", "Prima", TestCatalog.date),
+                                                          details("ferrari-f8", "F8", TestCatalog.date)]))
+        #expect(added.details?.count == 2)
+
+        let updated = added.merging(CatalogChanges(details: [details("volkswagen-golf", "Dopo", later)]))
+        #expect(updated.details?.count == 2)
+        #expect(CatalogIndex(updated).details(ofModel: "volkswagen-golf")?.descriptionIt == "Dopo")
+        #expect(updated.newestUpdate == later)
+
+        // La scheda sparisce col suo modello; senza schede né novità resta nil.
+        let removed = updated.merging(CatalogChanges(deletedModelIds: ["ferrari-f8"]))
+        #expect(removed.details?.map(\.modelId) == ["volkswagen-golf"])
+        #expect(base.merging(CatalogChanges(deletedModelIds: ["ferrari-f8"])).details == nil)
+    }
 }

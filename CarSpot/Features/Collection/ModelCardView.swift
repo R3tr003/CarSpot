@@ -36,16 +36,18 @@ private enum Metrics {
     static let dotSize: CGFloat = 8
     static let tiltX: CGFloat = 8
     static let tiltY: CGFloat = 6
-    static let veil = 0.16
     static let imageShadow = 0.35
     static let nameScale: CGFloat = 0.85
+    /// Nome in griglia (12 pt): si restringe al massimo fino a 11 pt, il minimo del design system.
+    static let gridNameScale: CGFloat = 11 / 12
 }
 
 /// Ombra della carta solo quando serve: le ombre (da trovare) restano piatte.
 private extension View {
-    @ViewBuilder func cardShadow(_ on: Bool, hero: Bool) -> some View {
+    @ViewBuilder func cardShadow(_ on: Bool, hero: Bool, dark: Bool) -> some View {
         if on {
-            shadow(color: .black.opacity(hero ? 0.5 : 0.3), radius: hero ? 20 : 10, y: hero ? 14 : 6)
+            shadow(color: .black.opacity(SpotCardView.shadowOpacity(dark: dark, compact: !hero)),
+                   radius: hero ? 20 : 10, y: hero ? 14 : 6)
         } else {
             self
         }
@@ -70,6 +72,8 @@ struct ModelCardView: View {
         RoundedRectangle(cornerRadius: isHero ? CSRadius.card : CSRadius.sm, style: .continuous)
     }
     private var color: Color { entry.rarity.color }
+    /// Tema fuori dalla carta: le carte trovate forzano il chiaro, le ombre no.
+    @Environment(\.colorScheme) private var colorScheme
     private var nameFont: Font { isHero ? CSFont.title(20) : CSFont.caption(12) }
 
     var body: some View {
@@ -92,8 +96,10 @@ struct ModelCardView: View {
                 shape.strokeBorder(CSColor.hairline, lineWidth: 1)
             }
         }
+        // Carta trovata: pastello anche in scuro, con i token in chiaro. L'ombra da trovare segue il tema.
+        .environment(\.colorScheme, entry.isFound ? .light : colorScheme)
         .clipShape(shape)
-        .cardShadow(entry.isFound, hero: isHero)
+        .cardShadow(entry.isFound, hero: isHero, dark: colorScheme == .dark)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(spokenLabel)
     }
@@ -102,13 +108,7 @@ struct ModelCardView: View {
 
     @ViewBuilder private var background: some View {
         if entry.isFound {
-            ZStack {
-                LinearGradient(colors: [CSColor.elevated, CSColor.surface],
-                               startPoint: .top, endPoint: .bottom)
-                // Velo della rarità, leggero e dall'alto: niente alone.
-                LinearGradient(colors: [color.opacity(Metrics.veil), .clear],
-                               startPoint: .top, endPoint: .bottom)
-            }
+            entry.rarity.cardSurface
         } else {
             CSColor.surface
         }
@@ -175,11 +175,11 @@ struct ModelCardView: View {
 
     @ViewBuilder private var makeName: some View {
         if isHero {
-            Text(entry.makeName).eyebrow(color).lineLimit(1)
+            Text(entry.makeName).eyebrow(entry.rarity.inkColor).lineLimit(1)
         } else {
             Text(entry.makeName)
                 .font(CSFont.micro).fontWeight(.semibold)
-                .foregroundStyle(color)
+                .foregroundStyle(entry.rarity.inkColor)
                 .lineLimit(1)
         }
     }
@@ -190,7 +190,7 @@ struct ModelCardView: View {
             .fontWeight(isHero ? nil : .semibold)
             .foregroundStyle(textColor)
             .lineLimit(2)
-            .minimumScaleFactor(Metrics.nameScale)
+            .minimumScaleFactor(isHero ? Metrics.nameScale : Metrics.gridNameScale)
             .multilineTextAlignment(.leading)
     }
 

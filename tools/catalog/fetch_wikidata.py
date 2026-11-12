@@ -4,12 +4,13 @@ Due fasi: elenco degli item (classe "modello di automobile" e sottoclassi, con m
 blocchi con VALUES, per stare sotto il timeout di 60 s del servizio SPARQL.
 Uscita: out/wikidata_raw.json = {qid: {...}}.
 """
+import csv
 import sys
 import time
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))  # solo i moduli della pipeline
-from catalog_common import OUT, qid, read_json, sparql, write_json
+from catalog_common import CURATED, OUT, qid, read_json, sparql, write_json
 
 LIST_QUERY = """
 SELECT DISTINCT ?m WHERE {
@@ -93,10 +94,17 @@ def merge_row(items: dict, row: dict) -> None:
 
 def main() -> None:
     print("elenco item…", flush=True)
-    ids = sorted({qid(r["m"]) for r in sparql(LIST_QUERY)})
+    # --include-only: niente elenco completo, solo gli item già scaricati più curated/include.csv.
+    path = OUT / "wikidata_raw.json"
+    include = {r["qid"] for r in csv.DictReader((CURATED / "include.csv").open(encoding="utf-8"))
+               if r["qid"].startswith("Q")} \
+        if (CURATED / "include.csv").exists() else set()
+    if "--include-only" in sys.argv:
+        ids = sorted(set(read_json(path)) | include)
+    else:
+        ids = sorted({qid(r["m"]) for r in sparql(LIST_QUERY)} | include)
     print(f"{len(ids)} item", flush=True)
     # Incrementale: tiene gli item già scaricati (cancella out/wikidata_raw.json per rifare tutto).
-    path = OUT / "wikidata_raw.json"
     old = read_json(path) if path.exists() else {}
     items: dict = {}
     todo = [q for q in ids if q not in old]

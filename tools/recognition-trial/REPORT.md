@@ -137,6 +137,70 @@ foto sul Mac. Non misurato su iPhone.
 - Doppioni lingua: "Mercedes-Benz Classe E" ed "E-Class" sono due modelli distinti.
 - Rebadge regionali (Ford Ikon/Del Rio/Versailles) vicinissimi alle Fiesta/Focus europee.
 
+## Frasi arricchite con gli indizi visivi (2026-11-06)
+
+`car_model_details.visual_cues_en` (scritti da un LLM, per 607 modelli su 3.771: i primi per popolarità,
+le foto di prova, le auto moderne di strada) aggiunge ai vettori di testo una frase "a photo of a {marca}
+{modello}, {indizi}." Il testo è troncato a 64 token, quindi gli indizi non entrano nei 6 template: il
+vettore è `norm(testo + c × indizi)`, e i modelli senza indizi restano uguali. Nuovo set `extra`
+(`fetch_samples.py extra`): 45 foto Commons di 24 modelli moderni o dal nome poco descrittivo (39 misurate).
+
+| modello top-1 / top-3 (β=2) | Commons pulite (65) | Commons peggiorate (65) | Stanford (325) | extra (39) |
+|---|---:|---:|---:|---:|
+| c=0 (prima) | 75,4 % / 87,7 % | 72,3 % / 86,2 % | 95,1 % / 98,2 % | 66,7 % / 76,9 % |
+| **c=0,25 (adottato)** | **76,9 % / 90,8 %** | **76,9 % / 84,6 %** | **96,3 % / 98,5 %** | **71,8 % / 79,5 %** |
+| c=0,5 | 78,5 % / 90,8 % | 75,4 % / 86,2 % | 96,9 % / 98,2 % | 69,2 % / 79,5 % |
+| c=1 | 70,8 % / 89,2 % | 75,4 % / 87,7 % | 97,2 % / 98,2 % | 66,7 % / 82,1 % |
+
+Con c=0,25 la soglia conf ≥ 0,7 tiene più foto e non sbaglia di più: pulite 49 % → 51 % (giuste 91 % → 94 %),
+peggiorate 46 % → 48 % (97 %), Stanford 80 % → 86 % (99 %), extra 41 % → 46 % (100 %).
+
+Come leggerli:
+- **Guadagno piccolo, non una svolta.** Top-1 sale su tutti e quattro i set, ma sui set piccoli sono 1–3 foto, e
+  pulite e peggiorate sono le stesse foto. **Una regressione:** top-3 delle peggiorate perde una foto.
+- `c` è scelto su queste stesse foto: stima ottimistica. c=0,25 è il valore più basso che già migliora, per non
+  adattarsi; c=1 peggiora le foto pulite.
+- **smart #1/#3/#5: il problema non è risolto.** Le foto vere di queste auto restano quasi tutte fuori dalla top-3 (0
+  su 6 prima, 1 su 6 dopo). Sulla Fortwo la #1 non è più prima in 2 foto su 3 (la terza, peggiorata, resta sbagliata e la Fortwo esce dalla top-3). In questi set le
+  smart # compaiono in top-3 solo su foto di altre smart, quindi "proposte per foto qualunque" qui non si riproduce:
+  va riprovato sulle foto dell'utente, che qui non ci sono.
+- **Calamite**: restano soprattutto voci generiche del catalogo ("Ford full-size", "Hyundai Hyundai", "Alfa Romeo
+  Romeo"): togliere quelle voci è probabilmente il passo più utile adesso.
+- Non misurato su iPhone. I vettori nell'app sono ora la versione `siglip2b-pal8/cat2` (`APP_VECTORS_VERSION`).
+
+## Pulizia del catalogo: voci che non sono modelli (2026-11-06)
+
+Il catalogo aveva voci create da errori di `build_catalog.py`, non da modelli: serie Wikidata che in realtà sono
+categorie ("Renault A-segment", "SEAT supermini", "Daihatsu coupe"), e nomi mangiati dal filtro delle generazioni
+("Volvo XC90" diventava "Volvo", insieme a altre 23 auto). Spesso erano anche l'unica voce di auto vere.
+Tolte 42 voci, 68 modelli veri tornano col loro nome (Volvo XC90, Hyundai i20, Mercedes EQS, Ford Crown Victoria…);
+catalogo da 3.771 a 3.797 modelli. Stesse foto prima e dopo; `APP_VECTORS_VERSION` 3, vettori `siglip2b-pal8/cat3`.
+
+| modello top-1 / top-3 (c=0,25, β=2) | Commons pulite (65) | Commons peggiorate (65) | Stanford (325) | extra (39) |
+|---|---:|---:|---:|---:|
+| prima | 76,9 % / 90,8 % | 76,9 % / 84,6 % | 96,3 % / 98,5 % | 71,8 % / 79,5 % |
+| **dopo** | **78,5 % / 90,8 %** | **78,5 % / 84,6 %** | **96,6 % / 98,5 %** | **71,8 % / 79,5 %** |
+
+La soglia conf ≥ 0,7 tiene più foto senza sbagliare di più: pulite 51 % → 54 % (94 % giuste), peggiorate 48 % → 51 %
+(97 %), Stanford 86 % → 93 % (99 %), extra 46 % → 49 % (100 %).
+
+Come leggerli:
+- **Effetto reale ma piccolo.** Top-1 guadagna 1 foto su pulite e peggiorate (sono le stesse foto) e 1 su Stanford, niente su
+  extra; top-3 non cambia. Il guadagno vero è la fiducia: più foto superano la soglia e le voci generiche non vengono
+  più proposte (`ford-full-size-ford-1908` era in top-3 errata 54 volte su Stanford, ora 0).
+- **Una calamita si sposta:** `ford-c-max` su Stanford passa da 34 a 55 proposte errate, perché prende parte delle
+  foto Ford che prima andavano alla voce generica. Resta da guardare.
+- **Questi set non provano le auto riemerse:** Volvo XC90 è nel set Stanford oltre il limite di 400 righe, e Hyundai i10 resta
+  fuori catalogo (vedi sotto). Che le 68 auto vengano riconosciute non è misurato.
+- Non misurato su iPhone.
+
+Cosa resta aperto nel catalogo:
+- Altri circa 360 modelli scartati per lo stesso difetto di nome quando la marca Wikidata è di una parola: Hyundai i10, Volvo
+  V60/V90/XC… con marca "Volvo", Ferrari F40, Infiniti Q50. Una correzione generale ne fa entrare circa 200, ma insieme a codici di generazione
+  ("Mercedes W123", "BMW E30") da filtrare prima.
+- Nomi sbagliati di auto vere, lasciati com'erano: "Aston Martin Martin Vantage", "Great Wall Wall Peri", "Range Rover Rover".
+- Serie vere tenute intere: `toyota-bz-series`, `volkswagen-id-series`.
+
 ## Raccomandazione
 
 1. **Base, non so400m.** Per l'iPhone conta il peso: l'image encoder base è già convertito in Core ML

@@ -13,6 +13,8 @@ private let rootLog = Logger(subsystem: "com.carspot.andrea.app", category: "roo
 struct RootGate: View {
     @Environment(\.modelContext) private var context
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @AppStorage(AppAppearance.storageKey) private var appearance = AppAppearance.dark
     @Environment(SyncService.self) private var sync: SyncService?
     @AppStorage("hasOnboarded") private var hasOnboarded = false
     @State private var identifiedUserId: String?
@@ -22,10 +24,24 @@ struct RootGate: View {
 
     private var auth: any AuthService { AppServices.auth }
 
-    private enum Phase { case loading, onboarding, login, profileSetup, app }
+    private enum Phase {
+        case loading, resolving, onboarding, login, profileSetup, app
+
+        /// Schermate già usabili per `app.first_screen` (attesa e guscio bloccato no).
+        var firstScreenName: StaticString? {
+            switch self {
+            case .loading, .resolving: nil
+            case .onboarding: "onboarding"
+            case .login: "login"
+            case .profileSetup: "setup"
+            case .app: "app"
+            }
+        }
+    }
 
     private var phase: Phase {
-        if !auth.isReady { return .loading }
+        // Con una sessione salvata Clerk è pronto subito: qui si arriva solo senza cache.
+        if !auth.isReady { return hasOnboarded ? .resolving : .loading }
         if !hasOnboarded { return .onboarding }
         switch auth.state {
         case .signedOut:
@@ -36,7 +52,11 @@ struct RootGate: View {
             // Senza Supabase (auth locale) il setup non esiste: mai bloccare.
             guard SupabaseBackend.shared != nil else { return .app }
             // Profilo ancora in caricamento: stesso sfondo neutro dell'attesa sessione.
-            guard account.userId == id, let needsSetup = account.needsSetup else { return .loading }
+            guard account.userId == id, let needsSetup = account.needsSetup else {
+                // Il guscio solo a chi di sicuro resta nell'app: a un account nuovo la mappa
+                // comparirebbe bloccata e verrebbe smontata per il setup.
+                return ProfileAccount.isCachedOnboarded(id) ? .loading : .resolving
+            }
             return needsSetup ? .profileSetup : .app
         }
     }
@@ -50,9 +70,22 @@ struct RootGate: View {
             // Chi torna vede subito mappa e pannello (con gli skeleton), non uno schermo vuoto.
             case .loading, .app:
                 RootShellView(isLocked: phase == .loading)
+            case .resolving:
+                ZStack {
+                    CSColor.base.ignoresSafeArea()
+                    ProgressView().tint(CSColor.accent)
+                }
+                .transition(.opacity)
+                .task(id: auth.state) {
+                    guard auth.state.userId != nil else { return }
+                    // Prima lascia comparire questa schermata: la creazione blocca il main thread.
+                    try? await Task.sleep(for: .milliseconds(100))
+                    guard !Task.isCancelled else { return }
+                    MapHost.prewarm()
+                }
             case .login:
                 LoginView()
-                    .transition(.move(edge: .trailing).combined(with: .opacity))
+                    .transition(reduceMotion ? .opacity : .move(edge: .trailing).combined(with: .opacity))
             case .profileSetup:
                 ProfileSetupFlow(account: account)
                     .transition(.opacity)
@@ -62,6 +95,14 @@ struct RootGate: View {
             }
         }
         .animation(.easeInOut, value: phase)
+        // Schema e accento anche sulle finestre: lo sheet del pannello e i controlli UIKit
+        // (avvisi) seguono subito il cambio. In una view: il body osserva `AccentStore`.
+        .task(id: "\(appearance.rawValue)-\(AccentStore.shared.key)") {
+            appearance.applyToWindows()
+        }
+        .onChange(of: phase, initial: true) { _, phase in
+            if let screen = phase.firstScreenName { AppTelemetry.shared.reportFirstScreen(screen) }
+        }
         // Nome da spotter e iniziale dell'avatar per header, Oggi e Profilo.
         .environment(account)
         .task(id: auth.isReady) {
@@ -98,19 +139,25 @@ struct RootGate: View {
             if let backend = SupabaseBackend.shared {
                 // Se l'utente ha già finito il setup (cache locale) l'app si apre subito.
                 account.prepare(userId: id)
-                // Il profilo deve esistere prima della prima carta (FK): poi si legge
-                // lo stato del setup e parte il sync.
+                // Profilo e sync in parallelo: il sync non aspetta più il profilo (~3 s all'avvio).
+                // La FK delle carte non è un problema: un account nuovo non ha carte finché il setup
+                // non è finito, e una carta rifiutata dal server resta in coda e si riprova.
                 Task {
                     await AppServices.errors.measure("profile.load", operation: "profile") {
-                        do {
-                            try await AppServices.errors.measure("profile.ensure", operation: "profile") {
-                                try await backend.ensureProfile(userId: id)
+                        // Chi ha già finito il setup ha la riga: una richiesta in meno all'avvio.
+                        if !ProfileAccount.isCachedOnboarded(id) {
+                            do {
+                                try await AppServices.errors.measure("profile.ensure", operation: "profile") {
+                                    try await backend.ensureProfile(userId: id)
+                                }
+                            } catch {
+                                AppServices.errors.record(error, area: .profile, step: "ensure_profile")
                             }
-                        } catch {
-                            AppServices.errors.record(error, area: .profile, step: "ensure_profile")
                         }
                         await account.load(userId: id)
                     }
+                }
+                Task {
                     await sync?.signedIn(userId: id)
                     // Le carte ripristinate dal cloud cambiano i contatori del profilo.
                     AnalyticsProfileSync.refresh(in: context)
@@ -120,6 +167,8 @@ struct RootGate: View {
             identifiedUserId = nil
             AppServices.errors.setUser(id: nil)
             if let old, old != .signedOut {
+                // Anche quando il server rifiuta la sessione salvata: via l'istantanea del profilo.
+                ProfileSnapshot.clear()
                 AppServices.analytics.track(.signedOut)
                 AppServices.analytics.reset()
                 RecognitionStats.reset()

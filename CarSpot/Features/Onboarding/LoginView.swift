@@ -18,14 +18,8 @@ struct LoginView: View {
     var body: some View {
         ZStack {
             CSColor.base.ignoresSafeArea()
-            DottedBackdrop(tint: Rarity.rara.primary).ignoresSafeArea()
-
-            // Aurora morbida in alto per profondità.
-            RadialGradient(
-                colors: [Rarity.rara.primary.opacity(0.25), .clear],
-                center: .top, startRadius: 4, endRadius: 420
-            )
-            .ignoresSafeArea()
+            // Puntini neutri: il colore dell'app sta nelle carte e nell'accent.
+            DottedBackdrop(tint: CSColor.inkSecondary).ignoresSafeArea()
 
             // Scrollabile per i Dynamic Type molto grandi; quando il contenuto ci sta
             // il layout resta quello a tutta altezza (nessun rimbalzo).
@@ -38,11 +32,10 @@ struct LoginView: View {
             }
 
             if working {
-                Color.black.opacity(0.3).ignoresSafeArea()
+                CSColor.base.opacity(0.6).ignoresSafeArea()
                 ProgressView().tint(CSColor.accent)
             }
         }
-        .preferredColorScheme(.dark)
         .sheet(item: $codeChannel) { CodeSignInView(channel: $0) }
         .sensoryFeedback(.impact(weight: .light), trigger: taps)
         .sensoryFeedback(.error, trigger: errorMessage) { _, new in new != nil }
@@ -56,7 +49,6 @@ struct LoginView: View {
             BrandMark(width: 104)
 
             VStack(spacing: CSSpace.sm) {
-                Text("Benvenuto").eyebrow(Rarity.rara.primary)
                 Text("Inizia la caccia")
                     .font(CSFont.display(36))
                     .multilineTextAlignment(.center)
@@ -75,7 +67,7 @@ struct LoginView: View {
                 if let errorMessage {
                     Text(errorMessage)
                         .font(CSFont.caption(13))
-                        .foregroundStyle(CSColor.accentWarm)
+                        .foregroundStyle(CSColor.danger)
                         .multilineTextAlignment(.center)
                         .transition(.opacity)
                 }
@@ -109,6 +101,13 @@ struct LoginView: View {
                         glassButton("Continua con telefono", icon: "phone.fill") { openCode(.phone) }
                     }
                 }
+
+                // Consenso legale che `ClerkAuthService` invia a Clerk alla registrazione.
+                Text("Continuando accetti i [Termini](https://carspot-eu.com/termini.html) e l'[Informativa sulla privacy](https://carspot-eu.com/privacy.html).")
+                    .font(CSFont.caption(13))
+                    .foregroundStyle(CSColor.inkSecondary)
+                    .tint(CSColor.ink)
+                    .multilineTextAlignment(.center)
             }
             .animation(.easeOut(duration: 0.2), value: errorMessage)
             .disabled(working)

@@ -69,6 +69,34 @@ QUERIES = [
     ("Fiat Nuova 500 1960s", "Fiat", "500", ["nuova", "500"]),
     ("Piaggio Ape", "Piaggio", "Ape", ["ape"]),
 ]
+# Set "extra" (`fetch_samples.py extra` → extra/): modelli con nomi poco descrittivi o moderni, per
+# misurare le frasi arricchite con gli indizi visivi (2026-11-05).
+EXTRA_QUERIES = [
+    ("smart #1", "smart", "#1", ["smart", "1"]),
+    ("smart #3", "smart", "#3", ["smart", "3"]),
+    ("smart #5", "smart", "#5", ["smart", "5"]),
+    ("Tesla Model 3", "Tesla", "Model 3", ["model 3"]),
+    ("Tesla Model Y", "Tesla", "Model Y", ["model y"]),
+    ("Volkswagen ID.3", "Volkswagen", "ID.3", ["id.3"]),
+    ("Volkswagen ID.4", "Volkswagen", "ID.4", ["id.4"]),
+    ("Toyota Yaris 2020", "Toyota", "Yaris", ["yaris"]),
+    ("Renault Clio V", "Renault", "Clio", ["clio"]),
+    ("Peugeot 2008 2020", "Peugeot", "2008", ["2008"]),
+    ("Kia Sportage", "Kia", "Sportage", ["sportage"]),
+    ("Hyundai Tucson", "Hyundai", "Tucson", ["tucson"]),
+    ("Kia EV6", "Kia", "EV6", ["ev6"]),
+    ("Nissan Leaf", "Nissan", "Leaf", ["leaf"]),
+    ("Renault Zoe", "Renault", "Zoe", ["zoe"]),
+    ("Porsche Taycan", "Porsche", "Taycan", ["taycan"]),
+    ("Toyota Prius", "Toyota", "Prius", ["prius"]),
+    ("Fiat 600e", "Fiat", "600", ["600"]),
+    ("Dacia Spring", "Dacia", "Spring", ["spring"]),
+    ("BMW i4", "BMW", "i4", ["i4"]),
+    ("Hyundai Ioniq 5", "Hyundai", "Ioniq 5", ["ioniq 5"]),
+    ("Polestar 2", "Polestar", "2", ["polestar"]),
+    ("Skoda Enyaq", "Škoda", "Enyaq", ["enyaq"]),
+    ("Ford Mustang Mach-E", "Ford", "Mustang Mach-E", ["mach"]),
+]
 BAD = re.compile(r"interior|engine|motor\b|logo|badge|dashboard|cockpit|wheel|seat\b|detail|steering|emblem|headlight|taillight|diagram|plan|drawing|svg|brochure|poster|museum|model car|toy|scale|parking|sensor|burnt|\br5\b|armaturenbrett|sprint|classic|solitude| & |\bii\b|rally|police|crash|accident|wreck|\bgt3\b", re.I)
 OK_LICENSE = re.compile(r"^(CC0|CC BY|CC BY-SA|Public domain|PD|CC-BY)", re.I)
 
@@ -89,9 +117,11 @@ def slug(s: str) -> str:
 
 
 def main() -> None:
-    OUT.mkdir(exist_ok=True)
+    extra = sys.argv[1:] == ["extra"]
+    out = HERE / "extra" if extra else OUT
+    out.mkdir(exist_ok=True)
     truth, lic = [], []
-    for qi, (q, make, model, must) in enumerate(QUERIES):
+    for qi, (q, make, model, must) in enumerate(EXTRA_QUERIES if extra else QUERIES):
         data = get({
             "action": "query", "format": "json", "generator": "search", "gsrnamespace": 6,
             "gsrsearch": f"{q} filetype:bitmap", "gsrlimit": 30,
@@ -114,7 +144,7 @@ def main() -> None:
             fname = f"{slug(make)}_{slug(model)}_{qi}-{taken}.jpg"
             req = urllib.request.Request(ii["thumburl"], headers={"User-Agent": UA})
             with urllib.request.urlopen(req, timeout=60, context=CTX) as r:
-                (OUT / fname).write_bytes(r.read())
+                (out / fname).write_bytes(r.read())
             truth.append({"file": fname, "make": make, "model": model, "generation": ""})
             lic.append({"file": fname, "title": title, "license": license_name,
                         "author": strip(ext.get("Artist", {}).get("value", "")),
@@ -125,7 +155,7 @@ def main() -> None:
             print("NESSUN RISULTATO per", q, file=sys.stderr)
         time.sleep(0.5)
     for name, rows in (("truth.csv", truth), ("LICENSES.csv", lic)):
-        with open(OUT / name, "w", newline="", encoding="utf-8") as f:
+        with open(out / name, "w", newline="", encoding="utf-8") as f:
             w = csv.DictWriter(f, fieldnames=list(rows[0]))
             w.writeheader()
             w.writerows(rows)

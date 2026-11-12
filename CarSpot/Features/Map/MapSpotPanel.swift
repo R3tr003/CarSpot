@@ -178,7 +178,7 @@ struct MapSpotPanel: View {
                 Circle().fill(card.rarity.color).frame(width: rarityDot, height: rarityDot)
                 Text(card.rarity.displayName)
                     .font(CSFont.caption(12).weight(.bold))
-                    .foregroundStyle(card.rarity.color)
+                    .foregroundStyle(card.rarity.inkColor)
             }
             .accessibilityHidden(true)
         }

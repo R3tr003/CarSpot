@@ -31,6 +31,8 @@ final class StoredCard {
     /// Stessa auto già catturata (stesso posto o foto quasi identica): 0 punti, fuori da
     /// Collezione, copie e obiettivi; resta solo in cronologia.
     var isRepeat: Bool = false
+    /// Preferita nel Garage. Solo locale per ora: non va nel cloud (`CloudCard`).
+    var isFavorite: Bool = false
 
     // Posizione esatta dello scatto: SOLO sul dispositivo (decisione utente 2026-10-25).
     // Mai in `CloudCard`/sync, analytics o log; le carte scaricate dal cloud restano a nil.

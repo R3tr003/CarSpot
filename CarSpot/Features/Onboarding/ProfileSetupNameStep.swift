@@ -96,7 +96,6 @@ struct ProfileSetupNameStep: View {
 
     var body: some View {
         ProfileSetupPage(
-            eyebrow: "PASSO 2 DI 5",
             title: "Come ti chiami in strada?",
             subtitle: "È il nome che vedono gli altri spotter nelle classifiche."
         ) {
@@ -109,7 +108,7 @@ struct ProfileSetupNameStep: View {
                 if let errorMessage {
                     Text(errorMessage)
                         .font(CSFont.caption(13))
-                        .foregroundStyle(CSColor.accentWarm)
+                        .foregroundStyle(CSColor.danger)
                         .multilineTextAlignment(.center)
                 }
             }
@@ -172,7 +171,7 @@ struct ProfileSetupNameStep: View {
     private var borderColor: Color {
         switch checker.status {
         case .available: CSColor.accent
-        case .invalid, .taken: CSColor.accentWarm
+        case .invalid, .taken: CSColor.danger
         default: CSColor.hairline
         }
     }
@@ -180,7 +179,7 @@ struct ProfileSetupNameStep: View {
     @ViewBuilder
     private var hint: some View {
         if checker.droppedInput {
-            hintRow("exclamationmark.circle.fill", Self.droppedMessage, CSColor.accentWarm)
+            hintRow("exclamationmark.circle.fill", Self.droppedMessage, CSColor.danger)
         } else {
             statusHint
         }
@@ -192,7 +191,7 @@ struct ProfileSetupNameStep: View {
         case .idle:
             hintRow("info.circle", Self.rulesMessage, CSColor.inkSecondary)
         case .invalid:
-            hintRow("exclamationmark.circle.fill", Self.rulesMessage, CSColor.accentWarm)
+            hintRow("exclamationmark.circle.fill", Self.rulesMessage, CSColor.danger)
         case .checking:
             HStack(spacing: CSSpace.xs) {
                 ProgressView().controlSize(.small).tint(CSColor.inkSecondary)
@@ -202,7 +201,7 @@ struct ProfileSetupNameStep: View {
         case .available:
             hintRow("checkmark.circle.fill", "Disponibile", CSColor.accent)
         case .taken:
-            hintRow("xmark.circle.fill", takenMessage, CSColor.accentWarm)
+            hintRow("xmark.circle.fill", takenMessage, CSColor.danger)
         case .unverified:
             hintRow("wifi.slash", "Non riesco a verificarlo ora: lo controlliamo al salvataggio", CSColor.inkSecondary)
         case .unchanged:

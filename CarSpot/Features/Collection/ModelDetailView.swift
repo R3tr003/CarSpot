@@ -1,6 +1,5 @@
 import SwiftUI
 import SwiftData
-import ImageIO
 
 /// Dettaglio di un modello dell'album: carta standard, versioni (trovate e da trovare),
 /// le tue foto, dati e attribuzione dell'immagine. `CardDetailView` resta per la singola foto.
@@ -12,7 +11,6 @@ struct ModelDetailView: View {
         let rows: [AlbumVariantRow]
         let entry: AlbumModelEntry
         let photos: [StoredCard]
-        let cardsByID: [UUID: StoredCard]
     }
 
     @Query(filter: #Predicate<StoredCard> { $0.isRepeat == false },
@@ -48,6 +46,14 @@ struct ModelDetailView: View {
             if let index = store.index, let model = index.model(id: modelId),
                let make = index.make(id: model.makeId) {
                 content(index: index, model: model, make: make)
+            } else if store.index == nil {
+                // Catalogo ancora in caricamento: la forma della pagina, non "non trovato".
+                VStack(spacing: CSSpace.xl) {
+                    heroSkeleton
+                    versionsSkeleton
+                }
+                .padding(CSSpace.lg)
+                .frame(maxHeight: .infinity, alignment: .top)
             } else {
                 Text("Modello non trovato")
                     .font(CSFont.body(16)).foregroundStyle(CSColor.inkSecondary)
@@ -81,7 +87,7 @@ struct ModelDetailView: View {
         let photos = matches.cards(forModel: modelId).compactMap { byID[$0.id] }
         let entry = makeEntry(index: index, model: model, make: make, rows: rows)
         self.entry = entry
-        detail = Detail(rows: rows, entry: entry, photos: photos, cardsByID: byID)
+        detail = Detail(rows: rows, entry: entry, photos: photos)
         if !tracked {
             tracked = true
             AppServices.analytics.track(.modelDetailOpened(
@@ -108,10 +114,49 @@ struct ModelDetailView: View {
         )
     }
 
+    // MARK: - Skeleton
+
+    /// Carta grande, titolo e badge in arrivo (apertura senza la voce della griglia).
+    private var heroSkeleton: some View {
+        VStack(spacing: CSSpace.xl) {
+            SkeletonBlock(cornerRadius: CSRadius.card)
+                .aspectRatio(ModelHeroCard.Metrics.aspect, contentMode: .fit)
+                .frame(maxWidth: ModelHeroCard.Metrics.maxWidth)
+                .padding(.top, CSSpace.sm)
+            VStack(spacing: CSSpace.sm) {
+                SkeletonLine(width: 180, height: 20)
+                SkeletonLine(width: 80, height: 22)
+            }
+        }
+        .frame(maxWidth: .infinity)
+        .skeletonLoading()
+    }
+
+    /// Gruppo "Versioni" mentre l'abbinamento delle carte gira fuori dal main actor.
+    private var versionsSkeleton: some View {
+        Surface(.group) {
+            VStack(alignment: .leading, spacing: CSSpace.md) {
+                SkeletonLine(width: 70)
+                ForEach(0..<2, id: \.self) { _ in
+                    HStack(spacing: CSSpace.md) {
+                        SkeletonBlock()
+                            .frame(width: VersionRow.Metrics.thumbnail, height: VersionRow.Metrics.thumbnail)
+                        VStack(alignment: .leading, spacing: CSSpace.xs) {
+                            SkeletonLine(width: 140)
+                            SkeletonLine(width: 90)
+                        }
+                    }
+                }
+            }
+        }
+        .skeletonLoading()
+    }
+
     // MARK: - Contenuto
 
     private func content(index: CatalogIndex, model: CatalogModel, make: CatalogMake) -> some View {
-        ScrollView {
+        let facts = index.detailsOrSample(ofModel: modelId).map(ModelFacts.init)
+        return ScrollView {
             VStack(spacing: CSSpace.xl) {
                 if let entry {
                     ModelHeroCard(entry: entry)
@@ -129,6 +174,15 @@ struct ModelDetailView: View {
                         }
                     }
                     .frame(maxWidth: .infinity)
+                } else {
+                    heroSkeleton
+                }
+
+                // Il "retro della carta": numeri e due righe sul modello, prima delle versioni.
+                if let facts {
+                    let headline = facts.headline
+                    if !headline.isEmpty { KPIStrip(headline) }
+                    if let text = facts.description { FactsTextGroup(title: "In breve", text: text) }
                 }
 
                 if let detail {
@@ -136,8 +190,15 @@ struct ModelDetailView: View {
                         versionsGroup(detail, bodyType: model.bodyType)
                     }
                     if !detail.photos.isEmpty { photosGroup(detail.photos) }
+                } else {
+                    versionsSkeleton
                 }
-                dataGroup(model: model, make: make)
+
+                if let facts {
+                    detailsSections(facts, model: model, make: make)
+                } else {
+                    FactsGroup(lines: baseLines(model: model, make: make))
+                }
                 attribution(entry?.image)
             }
             .padding(CSSpace.lg)
@@ -157,25 +218,23 @@ struct ModelDetailView: View {
                 LazyVStack(alignment: .leading, spacing: 0) {
                     ForEach(detail.rows) { row in
                         if row.id != detail.rows.first?.id { SurfaceDivider(inset: CSSpace.md) }
-                        VersionRow(row: row, bodyType: bodyType,
-                                   card: row.isOtherVersion ? row.cardIDs.first.flatMap { detail.cardsByID[$0] } : nil)
+                        VersionRow(row: row, bodyType: bodyType)
                     }
                 }
             }
         }
     }
 
-    // MARK: - Le tue foto
+    // MARK: - I tuoi avvistamenti
 
+    /// Giorno e zona di ogni avvistamento: le foto stanno nel dettaglio della carta ("Il tuo scatto").
     private func photosGroup(_ photos: [StoredCard]) -> some View {
         Surface(.group) {
-            VStack(alignment: .leading, spacing: CSSpace.md) {
-                Text("Le tue foto").eyebrow().accessibilityAddTraits(.isHeader)
-                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: CSSpace.sm), count: 3),
-                          spacing: CSSpace.sm) {
-                    ForEach(photos, id: \.id) { card in
-                        PhotoCell(card: card)
-                    }
+            VStack(alignment: .leading, spacing: CSSpace.xs) {
+                Text("I tuoi avvistamenti").eyebrow().accessibilityAddTraits(.isHeader)
+                ForEach(photos.indices, id: \.self) { i in
+                    if i > 0 { SurfaceDivider() }
+                    SightingRow(card: photos[i])
                 }
             }
         }
@@ -183,49 +242,37 @@ struct ModelDetailView: View {
 
     // MARK: - Dati e attribuzione
 
-    private func dataGroup(model: CatalogModel, make: CatalogMake) -> some View {
-        var rows: [(label: LocalizedStringKey, value: String)] = [
-            ("Carrozzeria", model.bodyType.localizedName)
-        ]
-        if let years = yearsText(model) { rows.append(("Anni", years)) }
-        if let code = make.country, let name = Locale.app.localizedString(forRegionCode: code) {
-            rows.append(("Paese", name))
+    /// Scheda completa: dati tecnici (con nota se stimati), generazioni, curiosità, origine.
+    @ViewBuilder
+    private func detailsSections(_ facts: ModelFacts, model: CatalogModel, make: CatalogMake) -> some View {
+        VStack(spacing: CSSpace.xs) {
+            FactsGroup(title: "Dati tecnici", lines: facts.technical(bodyType: model.bodyType))
+            if facts.isEstimated { EstimatedDataNote() }
         }
-        return Surface(.group) {
-            VStack(alignment: .leading, spacing: CSSpace.md) {
-                ForEach(rows.indices, id: \.self) { i in
-                    if i > 0 { SurfaceDivider() }
-                    dataRow(rows[i].label, rows[i].value)
-                }
-            }
-        }
+        GenerationsGroup(lines: facts.generations,
+                         owned: facts.generationIDs(containing: detail?.photos.compactMap {
+                             CaptureYear.estimate($0.year, capturedAt: $0.capturedAt)
+                         } ?? []))
+        if let text = facts.funFact { FactsTextGroup(title: "Curiosità", text: text) }
+        // Anni e paese della marca restano qui; la carrozzeria è già nei dati tecnici.
+        FactsGroup(title: "Origine", lines: Array(baseLines(model: model, make: make).dropFirst()) + facts.origin)
     }
 
-    private func dataRow(_ label: LocalizedStringKey, _ value: String) -> some View {
-        // Con Dynamic Type molto grande etichetta e valore vanno in colonna.
-        ViewThatFits(in: .horizontal) {
-            HStack(alignment: .firstTextBaseline) {
-                Text(label).font(CSFont.body(15)).foregroundStyle(CSColor.inkSecondary)
-                Spacer(minLength: CSSpace.md)
-                Text(value).font(CSFont.body(15)).foregroundStyle(CSColor.ink)
-                    .multilineTextAlignment(.trailing)
-            }
-            VStack(alignment: .leading, spacing: CSSpace.xxs) {
-                Text(label).font(CSFont.body(15)).foregroundStyle(CSColor.inkSecondary)
-                Text(value).font(CSFont.body(15)).foregroundStyle(CSColor.ink)
-            }
+    /// Righe che esistono per ogni modello, anche senza scheda: carrozzeria, anni, paese.
+    private func baseLines(model: CatalogModel, make: CatalogMake) -> [ModelFacts.Line] {
+        let body = model.bodyType.localizedName
+        var lines: [ModelFacts.Line] = [.init(label: "Carrozzeria", value: .init(text: body, spoken: body))]
+        if let years = yearsText(model) { lines.append(.init(label: "Anni", value: years)) }
+        if let code = make.country, let name = Locale.app.localizedString(forRegionCode: code) {
+            lines.append(.init(label: "Paese", value: .init(text: name, spoken: name)))
         }
-        .accessibilityElement(children: .combine)
+        return lines
     }
 
     /// "2016–2020", "dal 2012" (ancora in produzione) o nulla.
-    private func yearsText(_ model: CatalogModel) -> String? {
-        switch (model.yearStart, model.yearEnd) {
-        case let (start?, end?) where end != start: return "\(start)–\(end)"
-        case let (start?, _?): return "\(start)"
-        case let (start?, nil): return String(localized: "dal \(String(start))")
-        default: return nil
-        }
+    private func yearsText(_ model: CatalogModel) -> ModelFacts.Value? {
+        guard model.yearStart != nil else { return nil }
+        return ModelFacts.years(start: model.yearStart, end: model.yearEnd)
     }
 
     @ViewBuilder private func attribution(_ image: CatalogImage?) -> some View {
@@ -235,7 +282,7 @@ struct ModelDetailView: View {
                 if let url = image.sourceURL {
                     Link(destination: url) {
                         Text(text).underline()
-                            .frame(maxWidth: .infinity, minHeight: CSSize.minTap, alignment: .leading)
+                            .frame(maxWidth: .infinity, minHeight: CSSize.minTap)
                             .contentShape(.rect)
                     }
                 } else {
@@ -244,8 +291,8 @@ struct ModelDetailView: View {
             }
             .font(CSFont.caption(12))
             .foregroundStyle(CSColor.inkSecondary)
-            .multilineTextAlignment(.leading)
-            .frame(maxWidth: .infinity, alignment: .leading)
+            .multilineTextAlignment(.center)
+            .frame(maxWidth: .infinity)
         }
     }
 
@@ -266,7 +313,8 @@ private struct ModelHeroCard: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var motion = MotionManager()
 
-    private enum Metrics {
+    fileprivate enum Metrics {
+        static let aspect = 0.7
         static let maxWidth: CGFloat = 280
         static let tilt: Double = 8
         static let perspective: CGFloat = 0.6
@@ -293,10 +341,8 @@ private struct ModelHeroCard: View {
 private struct VersionRow: View {
     let row: AlbumVariantRow
     let bodyType: BodyType
-    /// Foto dell'utente per le righe "Altra versione".
-    let card: StoredCard?
 
-    private enum Metrics {
+    fileprivate enum Metrics {
         static let thumbnail: CGFloat = 52
         static let dot: CGFloat = 7
     }
@@ -324,17 +370,11 @@ private struct VersionRow: View {
     }
 
     @ViewBuilder private var thumbnail: some View {
-        Group {
-            if let card {
-                PhotoThumbnail(card: card)
-                    .clipShape(RoundedRectangle(cornerRadius: CSRadius.sm - 4, style: .continuous))
-            } else {
-                CatalogImageView(image: row.image, bodyType: bodyType, silhouette: !row.isFound,
-                                 maxPixel: 160,
-                                 tint: row.isFound ? row.rarity.color.opacity(0.5) : albumSilhouette)
-            }
-        }
-        .frame(width: Metrics.thumbnail, height: Metrics.thumbnail)
+        // Immagine del catalogo anche per le versioni trovate: la foto sta in "Il tuo scatto".
+        CatalogImageView(image: row.image, bodyType: bodyType, silhouette: !row.isFound,
+                         maxPixel: 160,
+                         tint: row.isFound ? row.rarity.color.opacity(0.5) : albumSilhouette)
+            .frame(width: Metrics.thumbnail, height: Metrics.thumbnail)
     }
 
     private var texts: some View {
@@ -367,76 +407,38 @@ private struct VersionRow: View {
 
 // MARK: - Foto dell'utente
 
-/// Miniatura già decodificata, passabile tra isolation.
-private struct DecodedPhoto: @unchecked Sendable {
-    let image: CGImage
-}
-
-/// Decodifica ImageIO fuori dal main actor.
-@concurrent
-private func decodePhoto(_ data: Data, maxPixel: Int) async -> DecodedPhoto? {
-    guard let source = CGImageSourceCreateWithData(data as CFData, nil) else { return nil }
-    let options: [CFString: Any] = [
-        kCGImageSourceCreateThumbnailFromImageAlways: true,
-        kCGImageSourceCreateThumbnailWithTransform: true,
-        kCGImageSourceThumbnailMaxPixelSize: maxPixel
-    ]
-    guard let cg = CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary) else { return nil }
-    return DecodedPhoto(image: cg)
-}
-
-/// Foto quadrata della carta, decodificata in miniatura; skeleton mentre arriva, glifo se non c'è.
-private struct PhotoThumbnail: View {
-    let card: StoredCard
-    /// Foto in arrivo dal cloud (download in corso, non fallito).
-    var isPending = false
-    @State private var decoded: DecodedPhoto?
-
-    /// Si rifà la miniatura quando la foto arriva dal cloud (stessa carta, prima senza foto).
-    private struct Key: Hashable {
-        let id: UUID
-        let hasPhoto: Bool
-    }
-
-    var body: some View {
-        Color.clear
-            .overlay {
-                if let decoded {
-                    Image(decorative: decoded.image, scale: 1).resizable().scaledToFill()
-                } else if isPending || card.photo != nil {
-                    // Foto in arrivo (download o decodifica): skeleton al posto del glifo.
-                    SkeletonBlock(cornerRadius: CSRadius.sm).skeletonPulse()
-                } else {
-                    Image(systemName: "car.side.fill").foregroundStyle(albumSilhouette)
-                }
-            }
-            .clipped()
-            .background(CSColor.nested.opacity(0.5))
-            .task(id: Key(id: card.id, hasPhoto: card.photo != nil)) {
-                guard let data = card.photo else { decoded = nil; return }
-                decoded = await decodePhoto(data, maxPixel: 300)
-            }
-    }
-}
-
-/// Cella della griglia "Le tue foto": tocco -> dettaglio della singola carta.
-private struct PhotoCell: View {
+/// Riga di un avvistamento: giorno, zona e rarità; tocco -> dettaglio della carta.
+private struct SightingRow: View {
     let card: StoredCard
     @Environment(SyncService.self) private var sync: SyncService?
 
-    private var failedPhotos: Set<UUID> { sync?.failedPhotos ?? [] }
-
     var body: some View {
         NavigationLink {
-            CardDetailView(card: card.asSpotCard(failedPhotos: failedPhotos), source: "model_detail")
+            CardDetailView(card: card.asSpotCard(failedPhotos: sync?.failedPhotos ?? []), source: "model_detail")
         } label: {
-            PhotoThumbnail(card: card, isPending: card.isPhotoPending && !failedPhotos.contains(card.id))
-                .aspectRatio(1, contentMode: .fit)
-                .clipShape(RoundedRectangle(cornerRadius: CSRadius.sm, style: .continuous))
-                // Foto ripristinata dal cloud: si scarica solo quando la cella appare.
-                .task(id: card.id) { await sync?.loadPhotoIfNeeded(cardId: card.id) }
+            HStack(spacing: CSSpace.sm) {
+                Circle().fill(card.rarity.color)
+                    .frame(width: CSSize.statusDot, height: CSSize.statusDot)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(card.capturedAt.formatted(.dateTime.day().month(.abbreviated).year().locale(.app)))
+                        .font(CSFont.body(15)).foregroundStyle(CSColor.ink)
+                    if !card.spottedArea.isEmpty {
+                        Text(card.spottedArea)
+                            .font(CSFont.caption(13)).foregroundStyle(CSColor.inkSecondary)
+                            .lineLimit(1)
+                    }
+                }
+                Spacer(minLength: CSSpace.sm)
+                Image(systemName: "chevron.right")
+                    .font(CSFont.caption(13)).foregroundStyle(CSColor.inkSecondary)
+                    .accessibilityHidden(true)
+            }
+            .frame(maxWidth: .infinity, minHeight: CSSize.minTap, alignment: .leading)
+            .contentShape(.rect)
         }
         .buttonStyle(CSPressStyle())
-        .accessibilityLabel(Text("Foto del \(card.capturedAt.formatted(date: .abbreviated, time: .omitted))"))
+        .accessibilityElement(children: .combine)
+        .accessibilityValue(card.rarity.localizedName)
     }
 }
+

@@ -34,7 +34,10 @@ final class ClerkAuthService: AuthService {
         return isGuest ? .guest : .signedOut
     }
 
-    var isReady: Bool { Clerk.shared.isLoaded }
+    /// Pronto con ambiente e client caricati, oppure subito se il portachiavi ha già una
+    /// sessione: si entra da loggati e Clerk la verifica in background (se il server la
+    /// rifiuta, `user` diventa nil e `RootGate` torna al login).
+    var isReady: Bool { Clerk.shared.isLoaded || Clerk.shared.user != nil }
 
     func signInWithApple() async throws {
         try await perform(method: "apple") { try await Clerk.shared.auth.signInWithApple() }
@@ -62,9 +65,10 @@ final class ClerkAuthService: AuthService {
             codeAttempt = .signIn(signIn, channel)
         } catch let e as ClerkAPIError where Self.notFoundCodes.contains(e.code) {
             do {
+                // Il consenso è la frase sotto i pulsanti di `LoginView`, da cui parte ogni accesso.
                 var signUp = switch channel {
-                case .email: try await Clerk.shared.auth.signUp(emailAddress: id)
-                case .phone: try await Clerk.shared.auth.signUp(phoneNumber: id)
+                case .email: try await Clerk.shared.auth.signUp(emailAddress: id, legalAccepted: true)
+                case .phone: try await Clerk.shared.auth.signUp(phoneNumber: id, legalAccepted: true)
                 }
                 signUp = switch channel {
                 case .email: try await signUp.sendEmailCode()
@@ -213,6 +217,7 @@ final class ClerkAuthService: AuthService {
     private func perform(method: String, _ flow: () async throws -> TransferFlowResult) async throws {
         do {
             let result = try await flow()
+            try await finish(result)
             if case .signUp = result { lastSignInIsNewUser = true } else { lastSignInIsNewUser = false }
             setGuest(false)
             Self.trackSignIn(method: method, success: true)
@@ -224,6 +229,33 @@ final class ClerkAuthService: AuthService {
             AppServices.errors.record(error, area: .auth, step: "oauth")
             throw error
         }
+    }
+
+    /// Chiude il flusso OAuth: il ritorno di Clerk non implica una sessione. Una registrazione
+    /// nuova resta in attesa del consenso legale, che l'SDK non può passare da solo.
+    private func finish(_ result: TransferFlowResult) async throws {
+        switch result {
+        case .signIn(let signIn):
+            guard signIn.status == .complete, let sessionId = signIn.createdSessionId else {
+                throw Self.incomplete("accesso, stato \(signIn.status.rawValue)")
+            }
+            try await activate(sessionId: sessionId)
+        case .signUp(let pending):
+            // Il consenso è la frase sotto i pulsanti di `LoginView`, da cui parte ogni accesso.
+            let signUp = pending.missingFields.contains(.legalAccepted)
+                ? try await pending.update(legalAccepted: true)
+                : pending
+            guard signUp.status == .complete, let sessionId = signUp.createdSessionId else {
+                let missing = signUp.missingFields.map(\.rawValue).joined(separator: ",")
+                throw Self.incomplete("registrazione, stato \(String(describing: signUp.status)), mancano [\(missing)]")
+            }
+            try await activate(sessionId: sessionId)
+        }
+    }
+
+    private static func incomplete(_ detail: String) -> AuthCodeError {
+        log.error("OAuth non completato: \(detail, privacy: .public)")
+        return .generic(debugSuffix(String(localized: "Accesso non completato. Riprova."), detail))
     }
 
     /// Metrica + log operativo dell'esito. `method` è un valore enumerato (google | apple |

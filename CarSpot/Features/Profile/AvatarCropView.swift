@@ -39,6 +39,7 @@ struct AvatarCropView: View {
                 bottomBar
             }
         }
+        // Ritaglio sopra la foto: resta scuro in entrambi i temi, come la camera.
         .preferredColorScheme(.dark)
     }
 

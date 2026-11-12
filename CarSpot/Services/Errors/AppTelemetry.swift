@@ -25,8 +25,23 @@ final class AppTelemetry {
     private var hasLaunched = false
     private var sessionStart: ContinuousClock.Instant?
     private var observers: [any NSObjectProtocol] = []
+    /// Inizio dell'avvio (`CarSpotApp.init`): base di `app.first_screen`.
+    private let launchedAt = ContinuousClock.now
+    private var firstScreenReported = false
 
     private init() {}
+
+    /// `app.first_screen`: ms dall'avvio alla prima schermata usabile (`screen`: app | login |
+    /// onboarding | setup). Una volta per processo; saltata se iOS ha pre-avviato l'app
+    /// (prewarm), perché il conteggio partirebbe prima del tocco dell'utente.
+    func reportFirstScreen(_ screen: StaticString) {
+        guard !firstScreenReported else { return }
+        firstScreenReported = true
+        guard ProcessInfo.processInfo.environment["ActivePrewarm"] != "1" else { return }
+        errors.metric(distribution: "app.first_screen",
+                      value: (ContinuousClock.now - launchedAt).telemetryMilliseconds,
+                      unit: .millisecond, attributes: ["screen": .string("\(screen)")])
+    }
 
     /// Da chiamare una volta, prima della prima attivazione (`CarSpotApp.init`).
     func start() {

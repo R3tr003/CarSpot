@@ -10,23 +10,37 @@ struct Surface<Content: View>: View {
 
     private let level: Level
     private let padding: CGFloat?
+    /// Velo di colore (es. l'accento sul blocco livello): parte da `group`, non da `hero`,
+    /// così testo, errori e accento restano ≥ 4,5:1 anche sopra il velo.
+    private let tint: Color?
     private let content: Content
+    @Environment(\.colorScheme) private var colorScheme
 
-    init(_ level: Level = .group, padding: CGFloat? = CSSpace.md, @ViewBuilder content: () -> Content) {
+    init(_ level: Level = .group, padding: CGFloat? = CSSpace.md, tint: Color? = nil,
+         @ViewBuilder content: () -> Content) {
         self.level = level
         self.padding = padding
+        self.tint = tint
         self.content = content()
     }
 
-    private var fill: Color { level == .hero ? CSColor.hero : CSColor.group }
+    private var fill: Color { level == .hero && tint == nil ? CSColor.hero : CSColor.group }
     private var edgeLight: Double { level == .hero ? 0.09 : 0.06 }
+    /// In chiaro la superficie bianca si stacca dal fondo grigio con un'ombra leggera.
+    private var shadowOpacity: Double {
+        if colorScheme == .light { return level == .hero ? 0.08 : 0.04 }
+        return level == .hero ? 0.35 : 0
+    }
     private var shape: RoundedRectangle { RoundedRectangle(cornerRadius: CSRadius.surface, style: .continuous) }
 
     var body: some View {
         content
             .padding(padding ?? 0)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(fill, in: shape)
+            .background {
+                shape.fill(fill)
+                if let tint { shape.fill(tint.opacity(colorScheme == .dark ? 0.10 : 0.08)) }
+            }
             // Luce dall'alto: solo il bordo superiore, che sfuma verso i lati.
             .overlay {
                 shape
@@ -38,7 +52,8 @@ struct Surface<Content: View>: View {
                     .allowsHitTesting(false)
             }
             .clipShape(shape)
-            .shadow(color: .black.opacity(level == .hero ? 0.35 : 0), radius: 24, y: 10)
+            .shadow(color: .black.opacity(shadowOpacity), radius: colorScheme == .light && level == .group ? 8 : 24,
+                    y: colorScheme == .light && level == .group ? 2 : 10)
     }
 }
 
@@ -64,11 +79,15 @@ struct KPIStrip: View {
         let value: String
         /// Etichetta per VoiceOver quando `label` è un'abbreviazione (es. "PE").
         let spoken: LocalizedStringKey?
+        /// Valore per VoiceOver quando `value` ha unità abbreviate (es. "4,2 s").
+        let spokenValue: String?
 
-        init(_ label: LocalizedStringKey, value: String, spoken: LocalizedStringKey? = nil) {
+        init(_ label: LocalizedStringKey, value: String, spoken: LocalizedStringKey? = nil,
+             spokenValue: String? = nil) {
             self.label = label
             self.value = value
             self.spoken = spoken
+            self.spokenValue = spokenValue
         }
     }
 
@@ -95,13 +114,12 @@ struct KPIStrip: View {
                             .foregroundStyle(CSColor.ink)
                             .lineLimit(1)
                             .minimumScaleFactor(0.5)
-                            .contentTransition(.numericText())
                     }
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
                     .padding(CSSpace.md)
                     .accessibilityElement(children: .ignore)
                     .accessibilityLabel(item.spoken ?? item.label)
-                    .accessibilityValue(item.value)
+                    .accessibilityValue(item.spokenValue ?? item.value)
                 }
             }
             .fixedSize(horizontal: false, vertical: true)
@@ -128,5 +146,4 @@ struct KPIStrip: View {
         .padding()
     }
     .background(CSColor.panel)
-    .preferredColorScheme(.dark)
 }

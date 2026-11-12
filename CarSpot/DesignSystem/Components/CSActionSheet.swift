@@ -48,7 +48,6 @@ private struct CSActionSheetModifier: ViewModifier {
             .presentationDetents([.height(height)])
             .presentationDragIndicator(.hidden)
             .presentationBackground(CSColor.surface)
-            .preferredColorScheme(.dark)
         }
     }
 

@@ -11,6 +11,11 @@ Letto da CLAUDE.md quando si lavora su auth/onboarding, servizi esterni o guscio
 `LoginView` = sfondo animato `DottedBackdrop` + Apple + Google + **email** e **telefono** con
 codice OTP (`CodeSignInView`, niente password: accesso o registrazione nello stesso flusso).
 Niente modalità ospite in UI (`.guest` solo per il debug `-skipAuth`).
+**Clerk (`legal_consent_enabled`):** la frase "Continuando accetti…" di `LoginView` è il
+consenso legale che `ClerkAuthService` invia alla registrazione (`legalAccepted`), anche
+dopo OAuth (`finish`: senza, la registrazione resta `missing_requirements`, nessuna
+sessione). Il telefono funziona solo con l'email non obbligatoria nel dashboard. Impostazioni
+dell'istanza: `GET https://<frontend-api>/v1/environment?_is_native=true` (`user_settings`).
 `ProfileSetupFlow` (solo la prima volta, dopo il login): nome da spotter univoco
 (`^[a-z0-9_.]{3,20}$`, controllo disponibilità) → permessi fotocamera/posizione spiegati →
 "Pronto" (scrive `onboarded_at`). Offline o senza Supabase non blocca mai l'accesso.
@@ -44,7 +49,7 @@ destra). Niente tab Profilo: il **profilo si apre toccando l'avatar** nello
 sistema** (`.sheet` sempre presentato, `interactiveDismissDisabled`) che CONTIENE la
 `TabView`: detent piccola (`.height(200)`: titolo + tab bar), media (`.fraction(0.5)`),
 `.large`; `presentationBackgroundInteraction(.enabled)` (mappa sempre toccabile),
-`presentationContentInteraction(.resizes)`, sfondo `CSColor.base`. NON tornare a un
+`presentationContentInteraction(.resizes)`, sfondo `CSColor.panel` (ripetuto sotto ogni tab: la `TabView` dipinge bianco di sistema). Il tema (`AppAppearance`) va dichiarato con `.preferredColorScheme` dentro ogni sheet e applicato anche ai controller presentati: quello della radice non ci arriva. NON tornare a un
 pannello fatto a mano (il vecchio `SheetCard` si trascinava solo dalla cima e non era
 fluido). La Cattura è il tab `role: .search` ma apre `CaptureView` in
 `.fullScreenCover` (con X per chiudere); la tab resta selezionata e mostra la cronologia

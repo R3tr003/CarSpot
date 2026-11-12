@@ -63,9 +63,11 @@ private struct AvatarPickerModifier: ViewModifier {
                     onCancel: { crop = nil },
                     onConfirm: { rect in
                         crop = nil
+                        AppServices.errors.metric(count: "avatar.step", attributes: ["step": "cropped"])
                         Task { await encode(request.data, crop: rect) }
                     }
                 )
+                .onAppear { AppServices.errors.metric(count: "avatar.step", attributes: ["step": "crop_shown"]) }
             }
             .alert("Foto profilo", isPresented: Binding(
                 get: { alertMessage != nil },
@@ -95,6 +97,7 @@ private struct AvatarPickerModifier: ViewModifier {
 
     private func loadLibraryItem(_ item: PhotosPickerItem) async {
         do {
+            AppServices.errors.metric(count: "avatar.step", attributes: ["step": "picked"])
             guard let data = try await item.loadTransferable(type: Data.self) else {
                 alertMessage = AppError.photoUnreadable.shown()
                 return
@@ -113,9 +116,25 @@ private struct AvatarPickerModifier: ViewModifier {
             alertMessage = AppError.photoUnreadable.shown()
             return
         }
-        // Lascia chiudere il selettore prima di presentare il ritaglio.
-        try? await Task.sleep(for: .milliseconds(350))
+        await waitForPickerToClose()
         crop = CropRequest(data: data, image: UIImage(cgImage: cg))
+    }
+
+    /// Presentare il ritaglio mentre il selettore si sta ancora chiudendo fallisce in silenzio:
+    /// niente ritaglio, niente errore, niente upload. Si aspetta la fine (al massimo 3 s).
+    private func waitForPickerToClose() async {
+        try? await Task.sleep(for: .milliseconds(100))
+        for _ in 0..<58 {
+            guard Self.isPresentationBusy else { return }
+            try? await Task.sleep(for: .milliseconds(50))
+        }
+    }
+
+    private static var isPresentationBusy: Bool {
+        let scene = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first
+        var top = scene?.keyWindow?.rootViewController
+        while let next = top?.presentedViewController { top = next }
+        return top is PHPickerViewController || top?.isBeingDismissed == true || top?.transitionCoordinator != nil
     }
 
     private func encode(_ data: Data, crop rect: CGRect) async {

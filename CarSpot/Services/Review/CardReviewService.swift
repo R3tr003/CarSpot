@@ -24,6 +24,8 @@ struct CardReview: Codable, Sendable, Identifiable, Equatable {
     let photoPath: String
     let spottedArea: String?
     let capturedAt: Date
+    /// Carta già nel Garage da correggere ("Modello sbagliato?"); nil = scelta a mano in cattura.
+    var targetCardId: UUID? = nil
     /// Deciso dal server (Gemini o revisione a mano): solo in lettura.
     var status: Status = .pending
     /// Solo in lettura, per le statistiche: chi ha deciso ("ai" | "human") e quando.
@@ -33,7 +35,8 @@ struct CardReview: Codable, Sendable, Identifiable, Equatable {
 
     var title: String { "\(make) \(model)" }
 
-    /// Path nel bucket `spots`, lo stesso che la policy della 0013 pretende.
+    /// Path nel bucket `spots`, lo stesso che la policy pretende (0013; per le correzioni, 0019,
+    /// è la foto della carta: passa il suo id).
     static func photoPath(ownerId: String, id: UUID) -> String {
         "\(ownerId)/\(id.uuidString.lowercased()).jpg"
     }
@@ -46,6 +49,7 @@ struct CardReview: Codable, Sendable, Identifiable, Equatable {
         case photoPath = "photo_path"
         case spottedArea = "spotted_area"
         case capturedAt = "captured_at"
+        case targetCardId = "target_card_id"
         case resolvedBy = "resolved_by"
         case reviewedAt = "reviewed_at"
         case createdAt = "created_at"
@@ -68,36 +72,52 @@ struct CardReview: Codable, Sendable, Identifiable, Equatable {
         try c.encode(photoPath, forKey: .photoPath)
         try c.encodeIfPresent(spottedArea, forKey: .spottedArea)
         try c.encode(capturedAt, forKey: .capturedAt)
+        try c.encodeIfPresent(targetCardId, forKey: .targetCardId)
     }
 }
 
 enum CardReviewError: LocalizedError, Equatable {
     /// Ospite o backend non configurato: la verifica passa dal server.
     case signInRequired
+    /// Il server ha rifiutato la segnalazione (limite settimanale, già in verifica…, 0019).
+    case correctionRefused
 
     var errorDescription: String? {
-        String(localized: "Accedi per inviare la foto in verifica.")
+        switch self {
+        case .signInRequired: String(localized: "Accedi per inviare la foto in verifica.")
+        case .correctionRefused: String(localized: "Segnalazione non accettata: limite settimanale, una già in verifica o la stessa auto già nel Garage.")
+        }
     }
 }
 
 /// Invio e stato delle verifiche (convenzione: dietro protocollo, remoto o locale da `AppConfig`).
 protocol CardReviewService: Sendable {
-    /// Carica la foto, registra la richiesta e chiede la verifica. Restituisce lo stato deciso
-    /// (o `.pending` se la verifica non è partita: si riprova con `verify`).
-    func submit(_ review: CardReview, photo: Data) async throws -> CardReview.Status
-    /// Chiede (di nuovo) la verifica di una richiesta `pending`; idempotente lato server.
+    /// Carica la foto e registra la richiesta `pending`: da qui in poi non si perde. Il verdetto
+    /// lo chiede `verify`, a parte, così l'interfaccia non resta ferma ad aspettarlo.
+    func submit(_ review: CardReview, photo: Data) async throws
+    /// Chiede la verifica di una richiesta `pending`; idempotente lato server.
     func verify(id: UUID) async throws -> CardReview.Status
     /// Le richieste dell'utente, dalla più recente.
     func fetchMine() async throws -> [CardReview]
+    /// Segnala il modello giusto di una carta del Garage: la foto è già nel cloud, si registra
+    /// solo la richiesta. Il server controlla limite e regole (0019).
+    func submitCorrection(_ review: CardReview) async throws
+    /// Segnalazioni dell'utente (con `targetCardId`), dalla più recente.
+    func fetchCorrections() async throws -> [CardReview]
+    /// Verifiche che riguardano la carta: quella che l'ha creata e le sue correzioni.
+    func fetchReviews(forCard id: UUID) async throws -> [CardReview]
 }
 
 /// Senza backend (ospite, chiavi assenti): niente verifica, quindi niente invio.
 struct LocalCardReviewService: CardReviewService {
-    func submit(_ review: CardReview, photo: Data) async throws -> CardReview.Status {
+    func submit(_ review: CardReview, photo: Data) async throws {
         throw CardReviewError.signInRequired
     }
     func verify(id: UUID) async throws -> CardReview.Status { throw CardReviewError.signInRequired }
     func fetchMine() async throws -> [CardReview] { [] }
+    func submitCorrection(_ review: CardReview) async throws { throw CardReviewError.signInRequired }
+    func fetchCorrections() async throws -> [CardReview] { [] }
+    func fetchReviews(forCard id: UUID) async throws -> [CardReview] { [] }
 }
 
 /// Supabase: foto nel bucket `spots`, riga in `card_reviews`, verifica dalla Edge Function
@@ -105,7 +125,7 @@ struct LocalCardReviewService: CardReviewService {
 struct SupabaseCardReviewService: CardReviewService {
     let store: SupabaseCloudStore
 
-    func submit(_ review: CardReview, photo: Data) async throws -> CardReview.Status {
+    func submit(_ review: CardReview, photo: Data) async throws {
         let errors = AppServices.errors
         errors.metric(distribution: "review.photo_kb", value: Double(photo.count) / 1024)
         try await errors.measure("review.upload", operation: "review") {
@@ -116,8 +136,6 @@ struct SupabaseCardReviewService: CardReviewService {
         } catch let error as PostgrestError where error.code == "23505" {
             // Già registrata da un tentativo precedente.
         }
-        // La richiesta è salvata: se la verifica non parte ora resta `pending` e si riprova.
-        return (try? await verify(id: review.id)) ?? .pending
     }
 
     func verify(id: UUID) async throws -> CardReview.Status {
@@ -144,11 +162,45 @@ struct SupabaseCardReviewService: CardReviewService {
         return try JSONDecoder().decode(Reply.self, from: data).status
     }
 
+    private static let columns = "id,owner_id,make,model,catalog_model_id,year,rarity,color_name,power,agility,presence,photo_path,spotted_area,captured_at,target_card_id,status,resolved_by,reviewed_at,created_at"
+
+    /// Solo le scelte a mano in cattura: le correzioni hanno il loro elenco (`fetchCorrections`).
     func fetchMine() async throws -> [CardReview] {
         try await store.client.from("card_reviews")
-            .select("id,owner_id,make,model,catalog_model_id,year,rarity,color_name,power,agility,presence,photo_path,spotted_area,captured_at,status,resolved_by,reviewed_at,created_at")
+            .select(Self.columns)
+            .is("target_card_id", value: nil)
             .order("created_at", ascending: false)
             .limit(50)
+            .execute()
+            .value
+    }
+
+    func submitCorrection(_ review: CardReview) async throws {
+        do {
+            try await store.client.from("card_reviews").insert(review, returning: .minimal).execute()
+        } catch let error as PostgrestError where error.code == "23505" {
+            // Già registrata da un tentativo precedente.
+        } catch let error as PostgrestError where error.code == "P0001" {
+            throw CardReviewError.correctionRefused
+        }
+    }
+
+    func fetchCorrections() async throws -> [CardReview] {
+        try await store.client.from("card_reviews")
+            .select(Self.columns)
+            .not("target_card_id", operator: .is, value: "null")
+            .order("created_at", ascending: false)
+            .limit(100)
+            .execute()
+            .value
+    }
+
+    func fetchReviews(forCard id: UUID) async throws -> [CardReview] {
+        let key = id.uuidString.lowercased()
+        return try await store.client.from("card_reviews")
+            .select(Self.columns)
+            .or("id.eq.\(key),target_card_id.eq.\(key)")
+            .order("created_at", ascending: false)
             .execute()
             .value
     }

@@ -125,16 +125,15 @@ final class SyncService {
         do {
             var pulledCards = 0
             try await AppServices.errors.measure("sync.pull", operation: "sync") {
-                pulledCards = try await pullCards(store: store, userId: userId)
-                try await pullProfile(store: store, userId: userId)
-                try await pullMissionClaims(store: store, userId: userId)
-                try await pullBadges(store: store, userId: userId)
-                // Le missioni comuni sono accessorie: se falliscono il resto del pull vale.
-                do {
-                    try await pullCommunity(store: store, userId: userId)
-                } catch {
-                    Self.log.error("Pull missioni comuni non riuscito: \(error.localizedDescription, privacy: .public)")
-                }
+                // Richieste indipendenti in parallelo: con rete lenta il pull dura quanto la più lenta.
+                async let cards = pullCards(store: store, userId: userId)
+                async let profile: Void = pullProfile(store: store, userId: userId)
+                async let claims: Void = pullMissionClaims(store: store, userId: userId)
+                async let badges: Void = pullBadges(store: store, userId: userId)
+                async let community: Void = pullCommunityIgnoringErrors(store: store, userId: userId)
+                pulledCards = try await cards
+                _ = try await (profile, claims, badges)
+                await community
             }
             if self.userId == userId {
                 lastPullAt = .now
@@ -221,6 +220,50 @@ final class SyncService {
         }
     }
 
+    // MARK: - Community
+
+    /// Spot condivisi dagli altri nel riquadro; `nil` se offline, ospite o errore.
+    func communitySpots(minLat: Double, minLon: Double, maxLat: Double, maxLon: Double) async -> [CommunitySpot]? {
+        guard let store, userId != nil else { return nil }
+        do {
+            return try await store.fetchCommunitySpots(minLat: minLat, minLon: minLon, maxLat: maxLat, maxLon: maxLon)
+        } catch {
+            AppServices.errors.record(error, area: .sync, step: "community_spots")
+            return nil
+        }
+    }
+
+    /// Zone calde nel riquadro; `nil` se offline, ospite o errore.
+    func communityHotspots(minLat: Double, minLon: Double, maxLat: Double, maxLon: Double,
+                           zoneMeters: Int) async -> [CommunityHotspot]? {
+        guard let store, userId != nil else { return nil }
+        do {
+            return try await store.fetchCommunityHotspots(minLat: minLat, minLon: minLon, maxLat: maxLat,
+                                                          maxLon: maxLon, zoneMeters: zoneMeters)
+        } catch {
+            AppServices.errors.record(error, area: .sync, step: "community_hotspots")
+            return nil
+        }
+    }
+
+    /// Riepiloghi dei quartieri; `nil` se offline, ospite o errore.
+    func communityAreas(_ names: [String]) async -> [CommunityArea]? {
+        guard let store, userId != nil, !names.isEmpty else { return nil }
+        do {
+            return try await store.fetchCommunityAreas(names)
+        } catch {
+            AppServices.errors.record(error, area: .sync, step: "community_areas")
+            return nil
+        }
+    }
+
+    /// Accende o spegne la condivisione; spegnendo, le celle si tolgono dal server ora
+    /// (o al prossimo sync se offline).
+    func setCommunitySharing(_ on: Bool) async {
+        CommunitySharing.setEnabled(on)
+        if !on { await pushPending() }
+    }
+
     // MARK: - Invio
 
     private func pushPending() async {
@@ -257,6 +300,16 @@ final class SyncService {
 
     /// Un giro su carte e riscatti in attesa. `false` al primo errore (si ritenta al prossimo sync).
     private func pushOnce(store: any CloudStore, userId: String) async -> Bool {
+        // Condivisione spenta: prima si tolgono le celle dal server, poi si manda il resto.
+        if CommunitySharing.needsServerClear() {
+            do {
+                try await store.stopCommunitySharing()
+                CommunitySharing.serverCleared()
+            } catch {
+                AppServices.errors.record(error, area: .sync, step: "community_stop")
+                return false
+            }
+        }
         for card in pendingCards(userId: userId) {
             guard await push(card, store: store, userId: userId) else { return false }
         }
@@ -272,6 +325,9 @@ final class SyncService {
         let rarity = card.rarityRaw, color = card.colorName
         let power = card.power, agility = card.agility, presence = card.presence
         let area = card.spottedArea, capturedAt = card.capturedAt, isRepeat = card.isRepeat
+        // Solo il centro della cella e solo se l'utente condivide: la coordinata resta qui.
+        let cell = CommunitySharing.cell(latitude: card.latitude, longitude: card.longitude,
+                                         capturedAt: capturedAt)
 
         do {
             if photoPath == nil, let photo {
@@ -287,7 +343,8 @@ final class SyncService {
                 colorName: color.isEmpty ? nil : color,
                 power: power, agility: agility, presence: presence,
                 photoPath: photoPath, spottedArea: area.isEmpty ? nil : area,
-                capturedAt: capturedAt, isRepeat: isRepeat, createdAt: nil
+                capturedAt: capturedAt, isRepeat: isRepeat, createdAt: nil,
+                cellLat: cell?.latitude, cellLon: cell?.longitude
             ))
             guard self.userId == userId else { return false }
             if let live = fetchCard(id) {
@@ -435,6 +492,15 @@ final class SyncService {
             changed = true
         }
         if changed { try? context.save() }
+    }
+
+    /// Le missioni comuni sono accessorie: se falliscono il resto del pull vale.
+    private func pullCommunityIgnoringErrors(store: any CloudStore, userId: String) async {
+        do {
+            try await pullCommunity(store: store, userId: userId)
+        } catch {
+            Self.log.error("Pull missioni comuni non riuscito: \(error.localizedDescription, privacy: .public)")
+        }
     }
 
     /// Missioni comuni attive o finite da meno di 3 giorni; cache su disco per l'offline.

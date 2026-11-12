@@ -1,4 +1,5 @@
 import SwiftUI
+import SwiftData
 import MapKit
 
 /// Possiede l'UNICA `MKMapView` dell'app. La stessa istanza viene riusata ovunque:
@@ -9,15 +10,25 @@ import MapKit
 /// al guscio quali carte sono state toccate con `onSelectionChange`.
 @MainActor
 final class MapHost: NSObject, MKMapViewDelegate {
-    let mapView = MKMapView()
+    /// Lazy: `@State ... = MapHost()` si rivaluta a ogni init del guscio e ogni volta
+    /// creerebbe (e butterebbe) una mappa vera sul main thread.
+    private(set) lazy var mapView = MKMapView()
     private var configured = false
     /// La camera segue l'utente una sola volta, alla prima posizione utile.
     private var followedUser = false
 
-    /// Frazione di altezza lasciata alla mappa dal pannello in posizione media
-    /// (`RootShellView.mediumDetent` = metà schermo). Il logo Maps/Legal resta invece
-    /// fisso in fondo (margini di default), anche se il pannello lo copre.
-    private let sheetPeek: CGFloat = 0.50
+    /// Quanto il pannello di sistema copre la mappa, dal detent scelto nel guscio.
+    enum PanelSize: Equatable {
+        case height(CGFloat), fraction(CGFloat), full
+    }
+    /// All'avvio il pannello è a metà (`RootShellView.mediumDetent`).
+    private var panel: PanelSize = .fraction(0.5)
+    /// Fascia di mappa che resta sempre visibile sopra il pannello (anche a `.large`).
+    private let minVisibleMap: CGFloat = 150
+    /// Le inquadrature dall'elenco aprono il pannello dello spot a metà: si inquadra per quella.
+    private let framingMaxFraction: CGFloat = 0.5
+    /// Ultimo margine applicato (il getter di UIKit può includere l'area sicura).
+    private var appliedBottomMargin: CGFloat = -1
     /// Lato minimo (in metri) dell'inquadratura del primo centraggio: zoom "quartiere/città".
     private let minFrameMeters: CLLocationDistance = 6_000
     /// Le catture più lontane di così dall'utente non entrano nell'inquadratura iniziale
@@ -25,6 +36,16 @@ final class MapHost: NSObject, MKMapViewDelegate {
     private let framingRadius: CLLocationDistance = 60_000
     /// Raggruppamento dei segnaposto vicini.
     private static let clusterID = "spot"
+    /// Lato (in metri) dell'inquadratura di uno spot scelto dall'elenco: abbastanza vicino
+    /// da staccarlo dal suo gruppo.
+    private let focusMeters: CLLocationDistance = 400
+    /// Miniature dei segnaposto, condivise con l'elenco della tab Mappa.
+    let thumbnails = PinThumbnails()
+    /// Database delle carte, per leggere le foto (lo passa `MapPinsFeed`).
+    var modelContainer: ModelContainer?
+    /// Selezione cambiata dal codice (elenco della tab): niente haptic, niente doppio avviso.
+    private var selectingInCode = false
+    private let selectionFeedback = UISelectionFeedbackGenerator()
     /// Il cambio di regione in corso nasce da un gesto dell'utente (non da `setRegion`).
     private var userIsMoving = false
     /// Ultima interazione contata: al massimo una ogni 10 s per le statistiche.
@@ -35,9 +56,25 @@ final class MapHost: NSObject, MKMapViewDelegate {
     var onSelectionChange: (@MainActor ([UUID]) -> Void)?
     private var pins: [SpotPin] = []
     private var annotations: [UUID: SpotAnnotation] = [:]
+    /// Modalità Community: sulla mappa gli spot degli altri (centro cella) al posto dei propri.
+    private(set) var showsCommunity = false
+    private var communityAnnotations: [UUID: CommunityAnnotation] = [:]
+    /// Zone calde della Community (cerchi sotto le etichette delle strade).
+    private var hotspotOverlays: [HotspotCircle] = []
+    /// Spot della Community toccati (vuoto = nessuno).
+    var onCommunitySelection: (@MainActor ([CommunitySpot]) -> Void)?
+    /// Regione cambiata (gesto o codice): la tab Community ricarica gli spot del riquadro.
+    var onRegionChange: (@MainActor (MKCoordinateRegion) -> Void)?
+    var visibleRegion: MKCoordinateRegion { mapView.region }
     /// L'inquadratura iniziale è già stata decisa (con la posizione dell'utente o, senza, sulle catture).
     private var framed = false
     private var reduceMotion: Bool { UIAccessibility.isReduceMotionEnabled }
+
+    /// Il primo `MKMapView` del processo carica MapKit e blocca il main thread (secondi in
+    /// debug). Un account nuovo lo paga mentre aspetta il profilo, non entrando nell'app.
+    static func prewarm() {
+        AppServices.errors.measureSync("map.prewarm", operation: "ui") { _ = MKMapView() }
+    }
 
     func configure() {
         guard !configured else { return }
@@ -46,13 +83,18 @@ final class MapHost: NSObject, MKMapViewDelegate {
         mapView.delegate = self
         // Mostra il punto dell'utente: mai nei replay di sessione.
         AppServices.errors.maskInReplays(mapView)
-        // Stile sobrio alla Flighty: mappa standard scura e attenuata, i marker
-        // delle rarità restano l'unico colore forte.
+        // Stile sobrio alla Flighty: mappa standard attenuata che segue il tema dell'app,
+        // i marker delle rarità restano l'unico colore forte.
         mapView.preferredConfiguration = MKStandardMapConfiguration(elevationStyle: .flat,
                                                                     emphasisStyle: .muted)
-        mapView.overrideUserInterfaceStyle = .dark
         mapView.pointOfInterestFilter = .excludingAll
         mapView.showsUserLocation = true
+        // "La mia posizione": pulsante di sistema fermo in alto al centro, sotto la status bar
+        // (quello integrato si sposta col margine del pannello).
+        mapView.showsUserTrackingButton = false
+        addTrackingButton()
+        mapView.register(SpotPinView.self, forAnnotationViewWithReuseIdentifier: SpotPinView.reuseID)
+        mapView.register(SpotClusterView.self, forAnnotationViewWithReuseIdentifier: SpotClusterView.reuseID)
         mapView.isRotateEnabled = true
         mapView.isPitchEnabled = true
         mapView.autoresizingMask = [.flexibleWidth, .flexibleHeight]
@@ -77,14 +119,14 @@ final class MapHost: NSObject, MKMapViewDelegate {
 
         let stale = annotations.filter { incoming[$0.key] != $0.value.pin }
         if !stale.isEmpty {
-            mapView.removeAnnotations(Array(stale.values))
+            if !showsCommunity { mapView.removeAnnotations(Array(stale.values)) }
             for key in stale.keys { annotations[key] = nil }
         }
         let fresh = incoming.values
             .filter { annotations[$0.id] == nil }
             .map { SpotAnnotation(pin: $0) }
         for annotation in fresh { annotations[annotation.pin.id] = annotation }
-        mapView.addAnnotations(fresh)
+        if !showsCommunity { mapView.addAnnotations(fresh) }
 
         // Senza posizione dell'utente (permesso negato) la mappa resterebbe sull'Europa:
         // si inquadrano le catture. Con la posizione ci pensa il primo fix.
@@ -92,6 +134,86 @@ final class MapHost: NSObject, MKMapViewDelegate {
             framed = true
             frameCamera(around: nil)
         }
+    }
+
+    /// Dall'elenco della tab Mappa: inquadra le carte sopra il pannello e apre il loro
+    /// pannello; se è una sola e il suo segnaposto resta visibile da solo, lo seleziona.
+    func focus(on ids: [UUID]) {
+        let targets = ids.compactMap { annotations[$0] }
+        guard !targets.isEmpty else { return }
+        selectingInCode = true
+        deselectAll()
+        selectingInCode = false
+        var rect = MKMapRect.null
+        for target in targets {
+            rect = rect.union(Self.square(around: target.coordinate, meters: focusMeters))
+        }
+        mapView.setVisibleMapRect(rect, edgePadding: framingInsets, animated: !reduceMotion)
+        onSelectionChange?(targets.map(\.pin.id))
+
+        guard targets.count == 1, let target = targets.first else { return }
+        // Dopo lo spostamento della camera: se è ancora in un gruppo `view(for:)` è nil.
+        Task { @MainActor [weak self] in
+            try? await Task.sleep(for: .milliseconds(450))
+            guard let self, self.mapView.view(for: target) != nil else { return }
+            self.selectingInCode = true
+            self.mapView.selectAnnotation(target, animated: true)
+            self.selectingInCode = false
+        }
+    }
+
+    // MARK: Community
+
+    /// Passa dai propri spot a quelli della Community e viceversa (stessa mappa, stessa camera).
+    func setCommunityMode(_ on: Bool) {
+        guard on != showsCommunity else { return }
+        deselectAll()
+        showsCommunity = on
+        let mine = Array(annotations.values), others = Array(communityAnnotations.values)
+        mapView.removeAnnotations(on ? mine : others)
+        mapView.addAnnotations(on ? others : mine)
+        if on {
+            mapView.addOverlays(hotspotOverlays, level: .aboveRoads)
+        } else {
+            mapView.removeOverlays(hotspotOverlays)
+        }
+    }
+
+    /// Sostituisce le zone calde; `zoneMeters` è il lato della zona (raggio ~0,6 lati).
+    func apply(hotspots: [CommunityHotspot], zoneMeters: Double) {
+        if showsCommunity { mapView.removeOverlays(hotspotOverlays) }
+        let hottest = Double(max(hotspots.map(\.score).max() ?? 1, 1))
+        hotspotOverlays = hotspots.map { hotspot in
+            let circle = HotspotCircle(
+                center: CLLocationCoordinate2D(latitude: hotspot.centerLat, longitude: hotspot.centerLon),
+                radius: zoneMeters * 0.6)
+            circle.rarity = Rarity(rawValue: hotspot.topRarity) ?? .comune
+            circle.intensity = Double(hotspot.score) / hottest
+            return circle
+        }
+        if showsCommunity { mapView.addOverlays(hotspotOverlays, level: .aboveRoads) }
+    }
+
+    /// Inquadra una zona calda sopra il pannello.
+    func show(hotspot: CommunityHotspot, zoneMeters: Double) {
+        let center = CLLocationCoordinate2D(latitude: hotspot.centerLat, longitude: hotspot.centerLon)
+        mapView.setVisibleMapRect(Self.square(around: center, meters: zoneMeters * 2),
+                                  edgePadding: framingInsets, animated: !reduceMotion)
+    }
+
+    /// Allinea gli spot della Community (già filtrati) a quelli sulla mappa.
+    func apply(community spots: [CommunitySpot]) {
+        let incoming = Dictionary(spots.map { ($0.id, $0) }, uniquingKeysWith: { _, last in last })
+        let stale = communityAnnotations.filter { incoming[$0.key] != $0.value.spot }
+        if !stale.isEmpty {
+            if showsCommunity { mapView.removeAnnotations(Array(stale.values)) }
+            for key in stale.keys { communityAnnotations[key] = nil }
+        }
+        let fresh = incoming.values
+            .filter { communityAnnotations[$0.id] == nil }
+            .map { CommunityAnnotation(spot: $0) }
+        for annotation in fresh { communityAnnotations[annotation.spot.id] = annotation }
+        if showsCommunity { mapView.addAnnotations(fresh) }
     }
 
     /// Toglie la selezione (chiusura del pannello del segnaposto).
@@ -133,11 +255,81 @@ final class MapHost: NSObject, MKMapViewDelegate {
             }
         }
         guard !rect.isNull else { return }
-        let insets = UIEdgeInsets(top: mapView.safeAreaInsets.top + CSSpace.xl,
-                                  left: CSSpace.lg + CSSpace.xs,
-                                  bottom: mapView.bounds.height * sheetPeek + CSSpace.lg,
-                                  right: CSSpace.lg + CSSpace.xs)
-        mapView.setVisibleMapRect(rect, edgePadding: insets, animated: !reduceMotion)
+        mapView.setVisibleMapRect(rect, edgePadding: framingInsets, animated: !reduceMotion)
+    }
+
+    /// Margini dell'inquadratura: il fondo resta libero per il pannello (al massimo a metà).
+    private var framingInsets: UIEdgeInsets {
+        UIEdgeInsets(top: mapView.safeAreaInsets.top + CSSpace.xl,
+                     left: CSSpace.lg + CSSpace.xs,
+                     bottom: min(panelCover, mapView.bounds.height * framingMaxFraction) + CSSpace.lg,
+                     right: CSSpace.lg + CSSpace.xs)
+    }
+
+    /// `MKUserTrackingButton` in un cerchio di vetro nativo, agganciato all'area sicura in alto.
+    private func addTrackingButton() {
+        let glass = UIVisualEffectView(effect: {
+            let effect = UIGlassEffect(style: .regular)
+            effect.isInteractive = true
+            return effect
+        }())
+        glass.cornerConfiguration = .capsule()
+        let button = MKUserTrackingButton(mapView: mapView)
+        button.tintColor = UIColor(CSColor.ink)
+        for view in [glass, button] as [UIView] { view.translatesAutoresizingMaskIntoConstraints = false }
+        glass.contentView.addSubview(button)
+        mapView.addSubview(glass)
+        NSLayoutConstraint.activate([
+            glass.topAnchor.constraint(equalTo: mapView.safeAreaLayoutGuide.topAnchor, constant: CSSpace.xs),
+            glass.centerXAnchor.constraint(equalTo: mapView.centerXAnchor),
+            glass.widthAnchor.constraint(equalToConstant: CSSize.minTap),
+            glass.heightAnchor.constraint(equalToConstant: CSSize.minTap),
+            button.centerXAnchor.constraint(equalTo: glass.contentView.centerXAnchor),
+            button.centerYAnchor.constraint(equalTo: glass.contentView.centerYAnchor),
+            button.widthAnchor.constraint(equalToConstant: CSSize.minTap),
+            button.heightAnchor.constraint(equalToConstant: CSSize.minTap),
+        ])
+    }
+
+    // MARK: Pannello
+
+    /// Il guscio dice a che altezza è il pannello (al cambio di detent, non a ogni frame
+    /// del trascinamento: margini che cambiano mentre la mappa segue l'utente la fanno tremare).
+    func setPanel(_ size: PanelSize) {
+        guard size != panel else { return }
+        panel = size
+        updateMargins()
+    }
+
+    /// Altezza coperta dal pannello, limitata: sopra resta sempre una fascia di mappa.
+    private var panelCover: CGFloat {
+        let height = mapView.bounds.height
+        let raw: CGFloat = switch panel {
+        case .height(let points): points
+        case .fraction(let fraction): height * fraction
+        case .full: height
+        }
+        return max(0, min(raw, height - mapView.safeAreaInsets.top - minVisibleMap))
+    }
+
+    /// Margine inferiore della mappa = pannello: "La mia posizione" (che segue l'utente)
+    /// centra il puntino nella parte visibile, e logo/Legal salgono sopra il pannello.
+    /// I margini partono dall'area sicura, che quindi si toglie.
+    func updateMargins() {
+        guard mapView.bounds.height > 0 else { return }
+        let bottom = max(0, panelCover - mapView.safeAreaInsets.bottom)
+        guard abs(appliedBottomMargin - bottom) > 0.5 else { return }
+        appliedBottomMargin = bottom
+        mapView.layoutMargins.bottom = bottom
+    }
+
+    /// "Vai alla mia posizione" dagli stati vuoti: inquadra l'utente sopra il pannello.
+    var hasUserLocation: Bool { mapView.userLocation.location != nil }
+
+    func centerOnUser() {
+        guard let location = mapView.userLocation.location else { return }
+        mapView.setVisibleMapRect(Self.square(around: location.coordinate, meters: minFrameMeters / 2),
+                                  edgePadding: framingInsets, animated: !reduceMotion)
     }
 
     /// Sposta la mappa nel container indicato (un solo genitore alla volta).
@@ -168,6 +360,7 @@ final class MapHost: NSObject, MKMapViewDelegate {
     }
 
     func mapView(_ mapView: MKMapView, regionDidChangeAnimated animated: Bool) {
+        onRegionChange?(mapView.region)
         guard userIsMoving else { return }
         userIsMoving = false
         let now = ContinuousClock.now
@@ -176,57 +369,55 @@ final class MapHost: NSObject, MKMapViewDelegate {
         AppServices.errors.metric(count: "map.interaction")
     }
 
-    func mapView(_ mapView: MKMapView, viewFor annotation: MKAnnotation) -> MKAnnotationView? {
-        if let cluster = annotation as? MKClusterAnnotation {
-            return clusterView(for: cluster, in: mapView)
-        }
-        guard let spot = annotation as? SpotAnnotation else { return nil }
-        let id = "spot"
-        let view = (mapView.dequeueReusableAnnotationView(withIdentifier: id) as? MKMarkerAnnotationView)
-            ?? MKMarkerAnnotationView(annotation: annotation, reuseIdentifier: id)
-        view.annotation = annotation
-        view.clusteringIdentifier = Self.clusterID
-        view.markerTintColor = UIColor(spot.pin.rarity.color)
-        view.glyphTintColor = UIColor(CSColor.inkInverse)
-        view.glyphImage = UIImage(systemName: "car.fill")
-        view.displayPriority = .required
-        view.canShowCallout = false
-        view.titleVisibility = .hidden
-        view.subtitleVisibility = .hidden
-        view.animatesWhenAdded = !reduceMotion
-        view.isAccessibilityElement = true
-        view.accessibilityLabel = spot.pin.accessibilityLabel
-        view.accessibilityHint = String(localized: "Apre la carta")
-        view.accessibilityTraits = .button
-        return view
+    func mapView(_ mapView: MKMapView, rendererFor overlay: MKOverlay) -> MKOverlayRenderer {
+        guard let circle = overlay as? HotspotCircle else { return MKOverlayRenderer(overlay: overlay) }
+        let renderer = MKCircleRenderer(circle: circle)
+        let color = UIColor(circle.rarity.color)
+        // Velo piatto, niente sfumature né aloni: più pieno dove la zona è più calda.
+        renderer.fillColor = color.withAlphaComponent(0.08 + 0.17 * circle.intensity)
+        renderer.strokeColor = color.withAlphaComponent(0.7)
+        renderer.lineWidth = 1.5
+        return renderer
     }
 
-    /// Gruppo di segnaposto vicini: numero di carte, colore della rarità solo se è la stessa
-    /// per tutte (con rarità miste un colore direbbe una cosa falsa: neutro).
-    private func clusterView(for cluster: MKClusterAnnotation, in mapView: MKMapView) -> MKAnnotationView {
-        let id = "spotCluster"
-        let view = (mapView.dequeueReusableAnnotationView(withIdentifier: id) as? MKMarkerAnnotationView)
-            ?? MKMarkerAnnotationView(annotation: cluster, reuseIdentifier: id)
-        view.annotation = cluster
-        let members = cluster.memberAnnotations.compactMap { $0 as? SpotAnnotation }
-        let rarities = Set(members.map(\.pin.rarity))
-        let tint = rarities.count == 1 ? rarities.first!.color : CSColor.inkSecondary
-        view.markerTintColor = UIColor(tint)
-        view.glyphTintColor = UIColor(CSColor.inkInverse)
-        view.glyphText = "\(members.count)"
-        view.displayPriority = .defaultHigh
-        view.canShowCallout = false
-        view.titleVisibility = .hidden
-        view.subtitleVisibility = .hidden
-        view.animatesWhenAdded = !reduceMotion
-        view.isAccessibilityElement = true
-        view.accessibilityLabel = String(localized: "Gruppo di \(members.count) carte")
-        view.accessibilityHint = String(localized: "Apre l'elenco delle carte")
-        view.accessibilityTraits = .button
+    func mapView(_ mapView: MKMapView, viewFor annotation: MKAnnotation) -> MKAnnotationView? {
+        if let cluster = annotation as? MKClusterAnnotation {
+            let view = mapView.dequeueReusableAnnotationView(withIdentifier: SpotClusterView.reuseID, for: cluster)
+            (view as? SpotClusterView)?.configure(with: cluster)
+            return view
+        }
+        if let community = annotation as? CommunityAnnotation {
+            let view = mapView.dequeueReusableAnnotationView(withIdentifier: SpotPinView.reuseID, for: community)
+            view.clusteringIdentifier = Self.clusterID
+            (view as? SpotPinView)?.configure(with: community)
+            return view
+        }
+        guard let spot = annotation as? SpotAnnotation,
+              let view = mapView.dequeueReusableAnnotationView(withIdentifier: SpotPinView.reuseID,
+                                                               for: spot) as? SpotPinView else { return nil }
+        let id = spot.pin.id
+        let cached = thumbnails.cached(id)
+        view.clusteringIdentifier = Self.clusterID
+        view.configure(with: spot.pin, image: cached)
+        // Miniatura decodificata fuori dal main; la view può essere già stata riusata.
+        if cached == nil, let modelContainer {
+            Task { @MainActor [weak view, thumbnails] in
+                let image = await thumbnails.load(id, from: modelContainer)
+                guard let view, view.pinID == id, let image else { return }
+                view.show(image)
+            }
+        }
         return view
     }
 
     func mapView(_ mapView: MKMapView, didSelect view: MKAnnotationView) {
+        let members = (view.annotation as? MKClusterAnnotation)?.memberAnnotations ?? [view.annotation].compactMap { $0 }
+        let community = members.compactMap { ($0 as? CommunityAnnotation)?.spot }
+        if !community.isEmpty {
+            selectionFeedback.selectionChanged()
+            onCommunitySelection?(community)
+            return
+        }
         let ids: [UUID]
         switch view.annotation {
         case let spot as SpotAnnotation:
@@ -236,18 +427,28 @@ final class MapHost: NSObject, MKMapViewDelegate {
         default:
             return
         }
-        guard !ids.isEmpty else { return }
+        guard !ids.isEmpty, !selectingInCode else { return }
+        selectionFeedback.selectionChanged()
         onSelectionChange?(ids)
     }
 
     func mapView(_ mapView: MKMapView, didDeselect view: MKAnnotationView) {
+        guard !selectingInCode else { return }
         // Passando da un segnaposto a un altro MapKit deseleziona e poi seleziona: si
         // guarda lo stato un attimo dopo, e si chiude solo se non c'è più nulla di selezionato.
         Task { @MainActor [weak self] in
             guard let self, self.mapView.selectedAnnotations.isEmpty else { return }
             self.onSelectionChange?([])
+            self.onCommunitySelection?([])
         }
     }
+}
+
+/// Cerchio di una zona calda: porta al renderer la rarità più alta e quanto è calda.
+final class HotspotCircle: MKCircle {
+    var rarity: Rarity = .comune
+    /// 0…1 rispetto alla zona più calda caricata.
+    var intensity: Double = 0
 }
 
 /// Container UIKit semplice: ospita la mappa condivisa quando la sua tab è attiva.
@@ -258,7 +459,7 @@ final class MapContainerView: UIView {
     init(host: MapHost) {
         self.host = host
         super.init(frame: .zero)
-        backgroundColor = .black
+        backgroundColor = .systemBackground
     }
 
     required init?(coder: NSCoder) { fatalError("init(coder:) non supportato") }
@@ -266,6 +467,12 @@ final class MapContainerView: UIView {
     override func didMoveToWindow() {
         super.didMoveToWindow()
         if window != nil, isActive { host.attach(to: self) }
+    }
+
+    /// Dimensioni o area sicura nuove: il margine del pannello va ricalcolato.
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        host.updateMargins()
     }
 }
 

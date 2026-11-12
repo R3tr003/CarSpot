@@ -20,6 +20,9 @@ struct TodayView: View {
     @State private var cachedCommunity: [CommunityMission] = []
     /// Cresce a ogni riscatto riuscito: fa partire l'aptica di successo (una sola, qui).
     @State private var claimTicks = 0
+    /// Missioni appena riscattate da questo tocco: la riga fa la sua conferma (e un avanzo resta
+    /// visibile il tempo dell'animazione). Non i riscatti arrivati dal cloud.
+    @State private var justClaimed: Set<String> = []
 
     /// Tabellone e serie in cache: si ricalcolano solo quando cambia `boardKey`, non a ogni minuto.
     @State private var board: [MissionSegment] = []
@@ -35,6 +38,7 @@ struct TodayView: View {
         let seen: [String]
         let communityIDs: [String]
         let day: Date
+        let justClaimed: Set<String>
     }
 
     private var boardKey: BoardKey {
@@ -44,7 +48,8 @@ struct TodayView: View {
             claimed: profile?.claimedMissions ?? [],
             seen: profile?.seenMissions ?? [],
             communityIDs: (sync?.communityMissions ?? cachedCommunity).map(\.id),
-            day: dayKey)
+            day: dayKey,
+            justClaimed: justClaimed)
     }
 
     private func recomputeBoard() {
@@ -54,6 +59,7 @@ struct TodayView: View {
             ownerId: profile?.ownerId ?? "",
             claimed: Set(profile?.claimedMissions ?? []),
             seen: Set(profile?.seenMissions ?? []),
+            keep: justClaimed,
             community: sync?.communityMissions ?? cachedCommunity,
             region: Locale.current.region?.identifier,
             now: now,
@@ -132,6 +138,7 @@ struct TodayView: View {
                             if let endsAt = segment.endsAt { Text(endsInText(endsAt, now: now)) }
                         }
                         .eyebrow()
+                        .monospacedDigit()
                         .padding(.horizontal, CSSpace.xxs)
                         group(segment.current)
                     } else if segment.kind == .community && sync?.isRestoring == true {
@@ -180,7 +187,7 @@ struct TodayView: View {
             VStack(spacing: 0) {
                 ForEach(Array(list.enumerated()), id: \.element.id) { index, status in
                     if index > 0 { SurfaceDivider(inset: CSSpace.md) }
-                    MissionRow(status: status) { claim(status) }
+                    MissionRow(status: status, celebrating: justClaimed.contains(status.id)) { claim(status) }
                 }
             }
         }
@@ -222,6 +229,14 @@ struct TodayView: View {
         guard claimed else { return }
         claimTicks += 1
         let mission = status.mission
+        justClaimed.insert(mission.id)
+        AccessibilityNotification.Announcement(
+            String(localized: "Missione completata, più \(mission.reward) punti esperienza")).post()
+        // Finita la conferma, un avanzo riscattato sfuma via.
+        Task {
+            try? await Task.sleep(for: .seconds(1.6))
+            withAnimation(reduceMotion ? nil : .smooth) { _ = justClaimed.remove(mission.id) }
+        }
         AppServices.analytics.track(.challengeClaimed(
             id: "\(mission.period.kind.rawValue)|\(mission.missionId)", reward: mission.reward))
         let payload = MissionClaimPayload(mission)
@@ -259,7 +274,7 @@ struct TodayView: View {
 
     /// Blocco eroe in caricamento: stessa superficie e ritmo di `levelCard`.
     private var levelCardSkeleton: some View {
-        Surface(.hero) {
+        Surface(.hero, tint: CSColor.accent) {
             VStack(alignment: .leading, spacing: CSSpace.md) {
                 VStack(alignment: .leading, spacing: CSSpace.xxs) {
                     SkeletonLine(width: 56)
@@ -289,7 +304,8 @@ struct TodayView: View {
         let lost = streakState.status == .lost
         // Le ripetizioni non sono in collezione: non contano nel totale.
         let cardCount = cards.filter { !$0.isRepeat }.count
-        return Surface(.hero) {
+        // Il blocco del livello è il punto di colore di Oggi: velo d'accento, niente aloni.
+        return Surface(.hero, tint: CSColor.accent) {
             VStack(alignment: .leading, spacing: CSSpace.md) {
                 HStack(alignment: .lastTextBaseline) {
                     VStack(alignment: .leading, spacing: CSSpace.xxs) {
@@ -301,7 +317,7 @@ struct TodayView: View {
                     Spacer(minLength: CSSpace.md)
                     Text("\(p.into) / \(p.needed) PE")
                         .font(CSFont.numeric(17)).monospacedDigit()
-                        .foregroundStyle(CSColor.accentWarm)
+                        .foregroundStyle(CSColor.accent)
                 }
                 .accessibilityElement(children: .combine)
 
@@ -313,7 +329,7 @@ struct TodayView: View {
                     HStack(spacing: CSSpace.xs) {
                         Image(systemName: "flame.fill")
                             .font(CSFont.caption(13))
-                            .foregroundStyle(lost ? CSColor.inkTertiary : CSColor.accentWarm)
+                            .foregroundStyle(lost ? CSColor.inkTertiary : CSColor.accent)
                             .accessibilityHidden(true)
                         Text("\(streak)").font(CSFont.numeric(15)).monospacedDigit()
                             .foregroundStyle(CSColor.ink)
@@ -323,7 +339,7 @@ struct TodayView: View {
                             .font(CSFont.caption(13)).foregroundStyle(CSColor.inkSecondary)
                         if atRisk {
                             Text("· in pericolo")
-                                .font(CSFont.caption(13)).foregroundStyle(CSColor.accentWarm)
+                                .font(CSFont.caption(13)).foregroundStyle(CSColor.danger)
                         }
                     }
                     .accessibilityElement(children: .ignore)
@@ -343,7 +359,7 @@ struct TodayView: View {
                         .foregroundStyle(CSColor.ink)
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .padding(CSSpace.sm)
-                        .background(CSColor.nested, in: RoundedRectangle(cornerRadius: CSRadius.sm, style: .continuous))
+                        .background(CSColor.nested, in: RoundedRectangle(cornerRadius: CSRadius.nested, style: .continuous))
                 }
             }
         }

@@ -30,6 +30,8 @@ struct CaptureView: View {
     @State private var flashCount = 0
     @State private var showHint = true
     @State private var showModelPicker = false
+    /// Zoom all'inizio del pizzico: la scala del gesto si moltiplica da qui.
+    @State private var pinchBase: CGFloat?
 
     var body: some View {
         ZStack {
@@ -56,7 +58,8 @@ struct CaptureView: View {
                 if showHint, camera.isAvailable, vm.phase == .aiming {
                     hint.transition(.opacity)
                 }
-                Spacer()
+                // Il pannello della verifica gestisce da sé lo spazio: la scheda sta al centro.
+                if vm.phase != .submitted, !vm.isSubmittingReview { Spacer() }
                 VStack(spacing: CSSpace.md) {
                     if let message = vm.errorMessage {
                         errorBanner(message)
@@ -72,11 +75,27 @@ struct CaptureView: View {
         .sensoryFeedback(.impact(weight: .light), trigger: flashCount)
         .sensoryFeedback(trigger: vm.phase) { _, new in phaseFeedback(new) }
         .sensoryFeedback(.error, trigger: vm.errorID)
+        .sensoryFeedback(trigger: vm.submittedReview?.status) { _, new in
+            switch new {
+            case .approved: .success
+            case .rejected: .warning
+            default: nil
+            }
+        }
         .sensoryFeedback(trigger: vm.selected) { old, new in
             // Solo cambio di scelta: la preselezione all'arrivo dei risultati non vibra.
             old != nil && new != nil ? .selection : nil
         }
         .photosPicker(isPresented: $showPicker, selection: $pickerItem, matching: .images)
+        // Qui e non sulla riga "Nessuna di queste": `FitScroll` la ricrea quando la tastiera toglie
+        // spazio, e il pannello si chiudeva e riapriva di continuo.
+        .sheet(isPresented: $showModelPicker) {
+            ManualModelPicker(engineRanking: vm.engineRanking) { make, model, catalogId, year in
+                Task { await vm.submitForReview(make: make, model: model, catalogModelId: catalogId, year: year) }
+            }
+        }
+        // La tastiera è del pannello: la schermata sotto non deve cambiare layout.
+        .ignoresSafeArea(.keyboard)
         .onAppear {
             isVisible = true
             Task { await camera.prepare() }
@@ -126,6 +145,8 @@ struct CaptureView: View {
                 pickerItem = nil
             }
         }
+        // Sopra la camera resta tutto scuro anche col tema chiaro.
+        .environment(\.colorScheme, .dark)
     }
 
     // MARK: Fasi, haptic, transizioni
@@ -144,7 +165,7 @@ struct CaptureView: View {
             case .aiming: aimingControls.transition(phaseTransition)
             case .processing: processingHUD.transition(phaseTransition)
             case .result:
-                // Invio in verifica (foto + Gemini, qualche secondo): la forma del pannello che arriva.
+                // Invio della foto: la forma del pannello che arriva (il verdetto lo aggiorna dopo).
                 if vm.isSubmittingReview {
                     submittedSkeleton.transition(phaseTransition)
                 } else {
@@ -167,7 +188,7 @@ struct CaptureView: View {
         case .saved:
             return nil   // l'unica vibrazione del reveal è all'atterraggio (CardRevealView)
         case .submitted:
-            return .success
+            return .selection   // inviata: l'esito ha la sua vibrazione quando arriva
         case .noCar:
             return .warning
         case .aiming, .processing:
@@ -180,6 +201,7 @@ struct CaptureView: View {
     @ViewBuilder private var backdrop: some View {
         if camera.isAvailable {
             CameraPreview(session: camera.session).ignoresSafeArea()
+                .gesture(zoomPinch, isEnabled: vm.phase == .aiming)
         } else {
             dimBackdrop
             if camera.status == .idle || camera.status == .configuring {
@@ -257,6 +279,7 @@ struct CaptureView: View {
             }
         }
         .ignoresSafeArea()
+        .allowsHitTesting(false)   // il pizzico arriva all'anteprima sotto
         .accessibilityHidden(true)
     }
 
@@ -291,7 +314,7 @@ struct CaptureView: View {
                 .font(CSFont.title(15))
                 .foregroundStyle(CSColor.ink)
                 .padding(.horizontal, CSSpace.md)
-                .frame(height: CSSize.minTap)
+                .frame(minHeight: CSSize.minTap)
                 .glassEffect(.regular, in: .capsule)
                 .accessibilityAddTraits(.isHeader)
             Spacer()
@@ -318,7 +341,7 @@ struct CaptureView: View {
         GlassPanel(cornerRadius: CSRadius.sm, padding: CSSpace.md) {
             HStack(spacing: CSSpace.sm) {
                 Image(systemName: "exclamationmark.triangle.fill")
-                    .foregroundStyle(CSColor.accentWarm)
+                    .foregroundStyle(CSColor.danger)
                     .accessibilityHidden(true)
                 Text(message)
                     .font(CSFont.caption(13)).foregroundStyle(CSColor.ink)
@@ -350,6 +373,7 @@ struct CaptureView: View {
         VStack(spacing: CSSpace.lg) {
             switch camera.status {
             case .ready:
+                if camera.zoomPresets.count > 1 { zoomChips }
                 Button { shoot() } label: {
                     ZStack {
                         Circle().fill(.white).frame(width: 74, height: 74)
@@ -390,6 +414,52 @@ struct CaptureView: View {
         }
     }
 
+    // MARK: Zoom
+
+    private var zoomPinch: some Gesture {
+        MagnifyGesture()
+            .onChanged { value in
+                let base = pinchBase ?? camera.zoom
+                pinchBase = base
+                camera.setZoom(base * value.magnification)
+            }
+            .onEnded { _ in pinchBase = nil }
+    }
+
+    /// Il tasto attivo è l'ultimo livello non oltre lo zoom attuale (come l'app Fotocamera).
+    private var activeZoomPreset: CGFloat? {
+        camera.zoomPresets.last { $0 <= camera.zoom + 0.05 } ?? camera.zoomPresets.first
+    }
+
+    /// Tasti 0,5× · 1× · 2×/3×/5×: quello attivo mostra lo zoom reale (es. 2,4×).
+    private var zoomChips: some View {
+        HStack(spacing: CSSpace.xs) {
+            ForEach(camera.zoomPresets, id: \.self) { preset in
+                let active = preset == activeZoomPreset
+                Button {
+                    camera.setZoom(preset, ramp: !reduceMotion)
+                } label: {
+                    Text(active ? Self.zoomLabel(camera.zoom) + "×" : Self.zoomLabel(preset))
+                        .font(CSFont.caption(active ? 13 : 12).monospacedDigit())
+                        .foregroundStyle(active ? CSColor.accent : CSColor.ink)
+                        .frame(minWidth: CSSize.minTap, minHeight: CSSize.minTap)
+                        .contentShape(.circle)
+                }
+                .buttonStyle(CSPressStyle())
+                .accessibilityLabel(Text("Zoom \(Self.zoomLabel(preset))×"))
+                .accessibilityAddTraits(active ? .isSelected : [])
+            }
+        }
+        .padding(.horizontal, CSSpace.xs)
+        .glassEffect(.regular, in: .capsule)
+        .sensoryFeedback(.selection, trigger: activeZoomPreset)
+    }
+
+    /// 0.5 → "0,5", 1 → "1", 2.43 → "2,4" (separatore della lingua dell'app).
+    private static func zoomLabel(_ value: CGFloat) -> String {
+        Double(value).formatted(.number.precision(.fractionLength(0...1)))
+    }
+
     private func openSettings() {
         if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) }
     }
@@ -398,8 +468,7 @@ struct CaptureView: View {
     private static func debugImage() -> UIImage {
         let size = CGSize(width: 800, height: 600)
         return UIGraphicsImageRenderer(size: size).image { ctx in
-            let colors = [UIColor(red: 0.1, green: 0.12, blue: 0.16, alpha: 1).cgColor,
-                          UIColor(red: 0.02, green: 0.03, blue: 0.05, alpha: 1).cgColor]
+            let colors = [UIColor(CSColor.hero).cgColor, UIColor(CSColor.base).cgColor]
             let gradient = CGGradient(colorsSpace: CGColorSpaceCreateDeviceRGB(),
                                       colors: colors as CFArray, locations: [0, 1])!
             ctx.cgContext.drawLinearGradient(gradient, start: .zero,
@@ -546,11 +615,6 @@ struct CaptureView: View {
         .buttonStyle(.plain)
         .disabled(vm.isSaving)
         .accessibilityHint("Cerca il modello nel catalogo e invia la foto in verifica")
-        .sheet(isPresented: $showModelPicker) {
-            ManualModelPicker(engineRanking: vm.engineRanking) { make, model, catalogId, year in
-                Task { await vm.submitForReview(make: make, model: model, catalogModelId: catalogId, year: year) }
-            }
-        }
     }
 
     // MARK: Nessuna auto — niente da scegliere
@@ -559,7 +623,7 @@ struct CaptureView: View {
         VStack(spacing: CSSpace.md) {
             Surface(.group) {
                 VStack(alignment: .leading, spacing: CSSpace.sm) {
-                    Text("Nessuna auto").eyebrow(CSColor.accentWarm)
+                    Text("Nessuna auto").eyebrow(CSColor.danger)
                         .accessibilityAddTraits(.isHeader)
                     Text("Non vediamo un'auto in questa foto")
                         .font(CSFont.title(20)).foregroundStyle(CSColor.ink)
@@ -577,12 +641,17 @@ struct CaptureView: View {
     // MARK: Submitted — foto in verifica
 
     private var submittedPanel: some View {
-        VStack(spacing: CSSpace.md) {
+        submittedLayout(buttonsShown: true) {
             Surface(.group) {
                 VStack(alignment: .leading, spacing: CSSpace.sm) {
-                    Text(vm.submittedReview?.status == .approved ? "Verificata" : "In verifica")
-                        .eyebrow(CSColor.accent)
-                        .accessibilityAddTraits(.isHeader)
+                    HStack(spacing: CSSpace.xs) {
+                        Text(submittedEyebrow)
+                            .eyebrow(CSColor.accent)
+                            .accessibilityAddTraits(.isHeader)
+                        if vm.isVerifyingReview {
+                            ProgressView().controlSize(.small).tint(CSColor.accent)
+                        }
+                    }
                     Text(vm.submittedReview?.title ?? "")
                         .font(CSFont.title(20)).foregroundStyle(CSColor.ink)
                     Text(submittedMessage)
@@ -590,31 +659,62 @@ struct CaptureView: View {
                         .fixedSize(horizontal: false, vertical: true)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
+                .animation(.easeOut(duration: 0.2), value: vm.isVerifyingReview)
             }
-            PrimaryButton(title: "Fatto", icon: "checkmark", haptic: false) { dismiss() }
-            GhostButton(title: "Scatta un'altra foto", icon: "camera") { vm.reset() }
         }
     }
 
     private var submittedSkeleton: some View {
-        Surface(.group) {
-            VStack(alignment: .leading, spacing: CSSpace.sm) {
-                SkeletonLine(width: 72)
-                SkeletonLine(width: 180, height: 18)
-                SkeletonLine()
-                SkeletonLine(width: 220)
+        submittedLayout(buttonsShown: false) {
+            Surface(.group) {
+                VStack(alignment: .leading, spacing: CSSpace.sm) {
+                    SkeletonLine(width: 72)
+                    SkeletonLine(width: 180, height: 18)
+                    SkeletonLine()
+                    SkeletonLine(width: 220)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
             }
+            .skeletonLoading()
+            .accessibilityElement()
+            .accessibilityLabel("Invio in verifica")
         }
-        .skeletonLoading()
-        .accessibilityElement()
-        .accessibilityLabel("Invio in verifica")
+    }
+
+    /// Scheda al centro e bottoni in fondo. I bottoni tengono il posto anche durante l'invio,
+    /// così la scheda non salta quando compaiono.
+    private func submittedLayout<Card: View>(buttonsShown: Bool, @ViewBuilder card: () -> Card) -> some View {
+        VStack(spacing: CSSpace.md) {
+            Spacer(minLength: 0)
+            card()
+            Spacer(minLength: 0)
+            VStack(spacing: CSSpace.md) {
+                PrimaryButton(title: "Fatto", icon: "checkmark", haptic: false) { dismiss() }
+                GhostButton(title: "Scatta un'altra foto", icon: "camera") { vm.reset() }
+            }
+            .opacity(buttonsShown ? 1 : 0)
+            .disabled(!buttonsShown)
+            .accessibilityHidden(!buttonsShown)
+        }
+    }
+
+    private var submittedEyebrow: LocalizedStringKey {
+        switch vm.submittedReview?.status {
+        case .approved: "Verificata"
+        case .rejected: "Non confermata"
+        default: "In verifica"
+        }
     }
 
     private var submittedMessage: LocalizedStringKey {
+        if vm.isVerifyingReview {
+            return "Stiamo controllando la foto, di solito bastano pochi secondi. Puoi chiudere: se è confermata, la carta arriva da sola."
+        }
         switch vm.submittedReview?.status {
-        case .approved: "Confermata: la carta arriva nella tua collezione tra un attimo."
-        case .rejected: "La verifica non ha riconosciuto questo modello nella foto: nessuna carta."
-        default: "Riceverai la carta e i punti quando la verifica conferma il modello. Trovi lo stato nella cronologia."
+        case .approved: return "Confermata: la carta arriva nella tua collezione tra un attimo."
+        case .rejected: return "La verifica non ha riconosciuto questo modello nella foto: nessuna carta."
+        case .needsReview: return "La foto la controlla una persona. Se il modello è confermato ricevi la carta e i punti. Trovi lo stato nella cronologia."
+        default: return "Riceverai la carta e i punti quando la verifica conferma il modello. Trovi lo stato nella cronologia."
         }
     }
 }

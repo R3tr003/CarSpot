@@ -625,16 +625,6 @@
       },
       "shouldTranslate" : false
     },
-    "+45 risorse al giorno" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "+45 resources per day"
-          }
-        }
-      }
-    },
     "×%lld" : {
       "shouldTranslate" : false
     },
@@ -776,16 +766,6 @@
         }
       }
     },
-    "AGL" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "AGI"
-          }
-        }
-      }
-    },
     "Alta" : {
       "localizations" : {
         "en" : {
@@ -872,16 +852,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Cancel"
-          }
-        }
-      }
-    },
-    "Anteprima · dati di esempio" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Preview · sample data"
           }
         }
       }
@@ -1062,26 +1032,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Beige"
-          }
-        }
-      }
-    },
-    "Benvenuto" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Welcome"
-          }
-        }
-      }
-    },
-    "BENVENUTO SU CARSPOT" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "WELCOME TO CARSPOT"
           }
         }
       }
@@ -1358,17 +1308,6 @@
         }
       }
     },
-    "Centro Storico" : {
-      "comment" : "Quartiere di esempio.",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Old Town"
-          }
-        }
-      }
-    },
     "Cerca il modello nel catalogo e invia la foto in verifica" : {
       "localizations" : {
         "en" : {
@@ -1505,17 +1444,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Collection"
-          }
-        }
-      }
-    },
-    "Collina" : {
-      "comment" : "Quartiere di esempio.",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Hillside"
           }
         }
       }
@@ -1746,52 +1674,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Continue later"
-          }
-        }
-      }
-    },
-    "Controlli %lld quartieri" : {
-      "localizations" : {
-        "en" : {
-          "variations" : {
-            "plural" : {
-              "one" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "You control %lld neighborhood"
-                }
-              },
-              "other" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "You control %lld neighborhoods"
-                }
-              }
-            }
-          }
-        },
-        "it" : {
-          "variations" : {
-            "plural" : {
-              "many" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "Controlli %lld quartieri"
-                }
-              },
-              "one" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "Controlli %lld quartiere"
-                }
-              },
-              "other" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "Controlli %lld quartieri"
-                }
-              }
-            }
           }
         }
       }
@@ -2067,16 +1949,6 @@
         }
       }
     },
-    "Esclusività" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Exclusivity"
-          }
-        }
-      }
-    },
     "Europa" : {
       "localizations" : {
         "en" : {
@@ -2133,16 +2005,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Photo to crop"
-          }
-        }
-      }
-    },
-    "Foto del %@" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Photo from %@"
           }
         }
       }
@@ -2354,16 +2216,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Fashion Grey"
-          }
-        }
-      }
-    },
-    "Gruppo di %lld carte" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Group of %lld cards"
           }
         }
       }
@@ -2774,16 +2626,6 @@
         }
       }
     },
-    "Le tue foto" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Your photos"
-          }
-        }
-      }
-    },
     "Leggendaria" : {
       "localizations" : {
         "en" : {
@@ -2840,27 +2682,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Level %1$lld, %2$lld of %3$lld"
-          }
-        }
-      }
-    },
-    "Lo controlli tu" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "You control it"
-          }
-        }
-      }
-    },
-    "Lungomare" : {
-      "comment" : "Quartiere di esempio.",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Seafront"
           }
         }
       }
@@ -3087,16 +2908,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "No points for this copy"
-          }
-        }
-      }
-    },
-    "Nessun supervisore" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "No supervisor"
           }
         }
       }
@@ -3548,56 +3359,6 @@
         }
       }
     },
-    "PASSO 1 DI 5" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "STEP 1 OF 5"
-          }
-        }
-      }
-    },
-    "PASSO 2 DI 5" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "STEP 2 OF 5"
-          }
-        }
-      }
-    },
-    "PASSO 3 DI 5" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "STEP 3 OF 5"
-          }
-        }
-      }
-    },
-    "PASSO 4 DI 5" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "STEP 4 OF 5"
-          }
-        }
-      }
-    },
-    "PASSO 5 DI 5" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "STEP 5 OF 5"
-          }
-        }
-      }
-    },
     "PE" : {
       "comment" : "Punti esperienza (abbreviazione).",
       "localizations" : {
@@ -3689,32 +3450,6 @@
         }
       }
     },
-    "Potenza %lld, Agilità %lld, Presenza %lld" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Power %1$lld, Agility %2$lld, Presence %3$lld"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Potenza %1$lld, Agilità %2$lld, Presenza %3$lld"
-          }
-        }
-      }
-    },
-    "Potenza, rarità ed esclusività vengono calcolate al volo da ogni avvistamento." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Power, rarity and exclusivity are calculated on the fly from every sighting."
-          }
-        }
-      }
-    },
     "Prefisso internazionale" : {
       "localizations" : {
         "en" : {
@@ -3765,32 +3500,12 @@
         }
       }
     },
-    "PRS" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "PRS"
-          }
-        }
-      }
-    },
     "Punti esperienza" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Experience points"
-          }
-        }
-      }
-    },
-    "PWR" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "PWR"
           }
         }
       }
@@ -3811,17 +3526,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "When"
-          }
-        }
-      }
-    },
-    "Quartiere Nord" : {
-      "comment" : "Quartiere di esempio.",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "North District"
           }
         }
       }
@@ -4203,16 +3907,6 @@
         }
       }
     },
-    "Scheda tecnica" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Specs"
-          }
-        }
-      }
-    },
     "Sei offline. Controlla la connessione e riprova." : {
       "localizations" : {
         "en" : {
@@ -4485,27 +4179,6 @@
         }
       }
     },
-    "Stazione" : {
-      "comment" : "Quartiere di esempio.",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Station"
-          }
-        }
-      }
-    },
-    "Supervisore: %@" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Supervisor: %@"
-          }
-        }
-      }
-    },
     "SUV" : {
       "localizations" : {
         "en" : {
@@ -4608,17 +4281,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Trovate %1$lld corrispondenze, la prima: %2$@."
-          }
-        }
-      }
-    },
-    "Tu" : {
-      "comment" : "Supervisore di esempio: l'utente stesso.",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "You"
           }
         }
       }
@@ -4789,16 +4451,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "A German sports car"
-          }
-        }
-      }
-    },
-    "uniche" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "unique"
           }
         }
       }
@@ -4995,6 +4647,1650 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Unknown area"
+          }
+        }
+      }
+    },
+    "%@ CV" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ hp"
+          }
+        }
+      }
+    },
+    "%@ cavalli" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ horsepower"
+          }
+        }
+      }
+    },
+    "%@ chilowatt" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ kilowatts"
+          }
+        }
+      }
+    },
+    "%@, %lld auto, %lld spotter, la più rara %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@, %lld cars, %lld spotters, rarest %@"
+          }
+        }
+      }
+    },
+    "%@, %lld spot, il più raro %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@, %lld spots, rarest %@"
+          }
+        }
+      }
+    },
+    "%lld auto" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld cars"
+          }
+        }
+      }
+    },
+    "%lld auto · %lld da Rara in su · %lld spotter" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld cars · %lld Rare or better · %lld spotters"
+          }
+        }
+      }
+    },
+    "%lld auto · %lld spotter" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld cars · %lld spotters"
+          }
+        }
+      }
+    },
+    "%lld spot · l'ultimo %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld spots · latest %@"
+          }
+        }
+      }
+    },
+    "0–100" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "0–100"
+          }
+        }
+      }
+    },
+    "0–100 km/h" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "0–100 km/h"
+          }
+        }
+      }
+    },
+    "0–100 top" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "0–100 best"
+          }
+        }
+      }
+    },
+    "Accento" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Accent"
+          }
+        }
+      }
+    },
+    "Acqua" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aqua"
+          }
+        }
+      }
+    },
+    "Aggiungi alle preferite" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Add to favourites"
+          }
+        }
+      }
+    },
+    "Album" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Album"
+          }
+        }
+      }
+    },
+    "Alcuni dati sono stime e potrebbero non essere esatti." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Some figures are estimates and may not be exact."
+          }
+        }
+      }
+    },
+    "Alimentazione" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fuel"
+          }
+        }
+      }
+    },
+    "Ancora nessuno qui" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nobody here yet"
+          }
+        }
+      }
+    },
+    "Anteprima" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Preview"
+          }
+        }
+      }
+    },
+    "Anteprima: segnaposto delle auto e una zona calda sulla mappa" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Preview: car pins and a hot zone on the map"
+          }
+        }
+      }
+    },
+    "Apre la scheda del modello" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Opens the model page"
+          }
+        }
+      }
+    },
+    "Aspetto" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Appearance"
+          }
+        }
+      }
+    },
+    "Attiva la condivisione" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Turn on sharing"
+          }
+        }
+      }
+    },
+    "Auto" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cars"
+          }
+        }
+      }
+    },
+    "Avvicinati alla mappa" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zoom in on the map"
+          }
+        }
+      }
+    },
+    "Avvistamenti" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sightings"
+          }
+        }
+      }
+    },
+    "Avvistata %lld volte" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Spotted %lld times"
+          }
+        }
+      }
+    },
+    "Benzina" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Petrol"
+          }
+        }
+      }
+    },
+    "CV" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "hp"
+          }
+        }
+      }
+    },
+    "Cacciatore" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hunter"
+          }
+        }
+      }
+    },
+    "Chiaro" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Light"
+          }
+        }
+      }
+    },
+    "Citycar" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "City car"
+          }
+        }
+      }
+    },
+    "Colonne" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Columns"
+          }
+        }
+      }
+    },
+    "Colore personalizzato" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Custom colour"
+          }
+        }
+      }
+    },
+    "Community" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Community"
+          }
+        }
+      }
+    },
+    "Community non raggiungibile" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Community unreachable"
+          }
+        }
+      }
+    },
+    "Compatta" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Compact"
+          }
+        }
+      }
+    },
+    "Condividi i tuoi spot" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Share your spots"
+          }
+        }
+      }
+    },
+    "Continuando accetti i [Termini](https://carspot-eu.com/termini.html) e l'[Informativa sulla privacy](https://carspot-eu.com/privacy.html)." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "By continuing you accept the [Terms](https://carspot-eu.com/termini.html) and [Privacy Policy](https://carspot-eu.com/privacy.html)."
+          }
+        }
+      }
+    },
+    "Corretta in %@." : {},
+    "Curiosità" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fun fact"
+          }
+        }
+      }
+    },
+    "Da 0 a 100 chilometri orari" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "0 to 100 kilometres per hour"
+          }
+        }
+      }
+    },
+    "Da Rara in su" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rare or better"
+          }
+        }
+      }
+    },
+    "Dati tecnici" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Specs"
+          }
+        }
+      }
+    },
+    "Design" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Design"
+          }
+        }
+      }
+    },
+    "Diesel" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Diesel"
+          }
+        }
+      }
+    },
+    "Due colonne" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Two columns"
+          }
+        }
+      }
+    },
+    "Elettrica" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Electric"
+          }
+        }
+      }
+    },
+    "Esemplari prodotti" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Units built"
+          }
+        }
+      }
+    },
+    "Facili da trovare" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Easy to find"
+          }
+        }
+      }
+    },
+    "Filtro rarità" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rarity filter"
+          }
+        }
+      }
+    },
+    "Foto dello scatto" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Photo of the spot"
+          }
+        }
+      }
+    },
+    "GPL" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "LPG"
+          }
+        }
+      }
+    },
+    "Garage" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Garage"
+          }
+        }
+      }
+    },
+    "Generazione" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Generation"
+          }
+        }
+      }
+    },
+    "Generazioni" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Generations"
+          }
+        }
+      }
+    },
+    "Gli altri vedono le auto che catturi da ora in poi, in un punto approssimato a circa %lld m, e insieme nascono le zone calde. Il punto esatto resta sul tuo iPhone." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Others see the cars you capture from now on, at a spot approximated to about %lld m, and together you create hot zones. The exact spot stays on your iPhone."
+          }
+        }
+      }
+    },
+    "Gli altri vedono le auto che catturi da ora in poi, in un punto approssimato a circa %lld m. Il punto esatto resta sul tuo iPhone. Spegnendo, togliamo quelli già condivisi." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Others see the cars you capture from now on, at a spot approximated to about %lld m. The exact spot stays on your iPhone. Turning this off removes the ones already shared."
+          }
+        }
+      }
+    },
+    "Gli spot della Community si caricano quando guardi una città o un quartiere." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Community spots load when you look at a city or a neighbourhood."
+          }
+        }
+      }
+    },
+    "Grafite" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Graphite"
+          }
+        }
+      }
+    },
+    "Grande" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Large"
+          }
+        }
+      }
+    },
+    "Gruppo di %lld carte, la più rara è %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Group of %lld cards, the rarest is %@"
+          }
+        }
+      }
+    },
+    "Hai usato le segnalazioni di questa settimana." : {},
+    "I miei spot" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "My spots"
+          }
+        }
+      }
+    },
+    "I tuoi avvistamenti" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your sightings"
+          }
+        }
+      }
+    },
+    "Ibrida" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hybrid"
+          }
+        }
+      }
+    },
+    "Ibrida plug-in" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Plug-in hybrid"
+          }
+        }
+      }
+    },
+    "Idrogeno" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hydrogen"
+          }
+        }
+      }
+    },
+    "Il cerchio ha il colore della rarità più alta vista lì: più è pieno, più la zona è calda." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The circle takes the colour of the highest rarity seen there: the fuller it is, the hotter the zone."
+          }
+        }
+      }
+    },
+    "Il modello" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The model"
+          }
+        }
+      }
+    },
+    "Il tuo garage è vuoto: cattura la prima auto che ti colpisce" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your garage is empty: capture the first car that catches your eye"
+          }
+        }
+      }
+    },
+    "Il tuo scatto" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your shot"
+          }
+        }
+      }
+    },
+    "Il tuo spot più raro" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your rarest spot"
+          }
+        }
+      }
+    },
+    "Il tuo spot più raro: %@ %@, rarità %@, %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your rarest spot: %@ %@, %@ rarity, %@"
+          }
+        }
+      }
+    },
+    "In breve" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Overview"
+          }
+        }
+      }
+    },
+    "La foto la controlla una persona. Se il modello è confermato ricevi la carta e i punti. Trovi lo stato nella cronologia." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A person will check this photo. If the model is confirmed you'll get the card and points. The status is in your history."
+          }
+        }
+      }
+    },
+    "La tua" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Yours"
+          }
+        }
+      }
+    },
+    "La tua mappa è ancora vuota" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your map is still empty"
+          }
+        }
+      }
+    },
+    "Le tue nuove catture compaiono qui a circa %lld m dal punto vero." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your new captures show up here about %lld m from the real spot."
+          }
+        }
+      }
+    },
+    "Lime" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lime"
+          }
+        }
+      }
+    },
+    "Listino da nuova" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "List price new"
+          }
+        }
+      }
+    },
+    "Listino da nuova %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "List price new %@"
+          }
+        }
+      }
+    },
+    "Listino da nuova noto per %lld auto su %lld" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "List price known for %lld of %lld cars"
+          }
+        }
+      }
+    },
+    "Livello %lld raggiunto" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Level %lld reached"
+          }
+        }
+      }
+    },
+    "Lunghezza" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Length"
+          }
+        }
+      }
+    },
+    "Lunghezza (ultima generazione)" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Length (latest generation)"
+          }
+        }
+      }
+    },
+    "Lusso" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Luxury"
+          }
+        }
+      }
+    },
+    "Metano" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "CNG"
+          }
+        }
+      }
+    },
+    "Metti i tuoi spot sulla mappa" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Put your spots on the map"
+          }
+        }
+      }
+    },
+    "Missione completata, più %lld punti esperienza" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mission completed, plus %lld experience points"
+          }
+        }
+      }
+    },
+    "Modelli" : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Models"
+          }
+        }
+      }
+    },
+    "Modello" : {},
+    "Modello sbagliato? Segnalalo" : {},
+    "Mostra i miei spot nella Community" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Show my spots in the Community"
+          }
+        }
+      }
+    },
+    "Mostra il quartiere sulla mappa" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Show the neighbourhood on the map"
+          }
+        }
+      }
+    },
+    "Mostra la zona sulla mappa" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Show the zone on the map"
+          }
+        }
+      }
+    },
+    "Mostra sulla mappa" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Show on map"
+          }
+        }
+      }
+    },
+    "Nessuna auto %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No %@ cars"
+          }
+        }
+      }
+    },
+    "Nessuna preferita" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No favourites"
+          }
+        }
+      }
+    },
+    "Nessuno ha condiviso auto in quest'area negli ultimi 60 giorni. Sposta la mappa o fai tu il primo spot." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nobody has shared cars in this area in the last 60 days. Move the map or make the first spot yourself."
+          }
+        }
+      }
+    },
+    "Nessuno spot %@ qui" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No %@ spots here"
+          }
+        }
+      }
+    },
+    "Nessuno spot %@ sulla mappa" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No %@ spots on the map"
+          }
+        }
+      }
+    },
+    "Niente nomi utente né foto: solo modello, rarità e un punto approssimato." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No usernames or photos: just model, rarity and an approximate spot."
+          }
+        }
+      }
+    },
+    "Non confermata" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Not confirmed"
+          }
+        }
+      }
+    },
+    "Non confermata: la carta resta com'è." : {},
+    "Non disponibile" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Not available"
+          }
+        }
+      }
+    },
+    "Ogni auto che catturi compare qui, nel punto in cui l'hai vista. Solo tu vedi dove." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Every car you capture shows up here, where you saw it. Only you can see where."
+          }
+        }
+      }
+    },
+    "Ordina per" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sort by"
+          }
+        }
+      }
+    },
+    "Origine" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Origin"
+          }
+        }
+      }
+    },
+    "Peso" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Weight"
+          }
+        }
+      }
+    },
+    "Peso (ultima generazione)" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Weight (latest generation)"
+          }
+        }
+      }
+    },
+    "Piccola" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Small car"
+          }
+        }
+      }
+    },
+    "Più rare" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rarest"
+          }
+        }
+      }
+    },
+    "Più recenti" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Newest"
+          }
+        }
+      }
+    },
+    "Posizione approssimata a circa %lld m." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Location approximated to about %lld m."
+          }
+        }
+      }
+    },
+    "Posti" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Seats"
+          }
+        }
+      }
+    },
+    "Potenza max" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Max power"
+          }
+        }
+      }
+    },
+    "Potenza, accelerazione e velocità arrivano dalla scheda del modello che hai fotografato." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Power, acceleration and top speed come from the page of the model you photographed."
+          }
+        }
+      }
+    },
+    "Potrai segnalarla quando la foto è salvata nel cloud." : {},
+    "Preferita" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Favourite"
+          }
+        }
+      }
+    },
+    "Preferite" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Favourites"
+          }
+        }
+      }
+    },
+    "Prestazioni" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Performance"
+          }
+        }
+      }
+    },
+    "Prezzi di listino non ancora disponibili" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "List prices not available yet"
+          }
+        }
+      }
+    },
+    "Prezzo da nuova" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Price when new"
+          }
+        }
+      }
+    },
+    "Prezzo di listino" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "List price"
+          }
+        }
+      }
+    },
+    "Prodotta in" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Built in"
+          }
+        }
+      }
+    },
+    "Punteggi di gioco" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Game scores"
+          }
+        }
+      }
+    },
+    "Recenti" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Recent"
+          }
+        }
+      }
+    },
+    "Riconosciuta" : {},
+    "Rosa" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pink"
+          }
+        }
+      }
+    },
+    "Scheda del modello" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Model details"
+          }
+        }
+      }
+    },
+    "Scuro" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dark"
+          }
+        }
+      }
+    },
+    "Segmento" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Segment"
+          }
+        }
+      }
+    },
+    "Segnalazione in verifica" : {},
+    "Segnalazione in verifica: l'esito arriva qui." : {},
+    "Segnalazione non accettata: limite settimanale, una già in verifica o la stessa auto già nel Garage." : {},
+    "Sei salito di livello" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "You levelled up"
+          }
+        }
+      }
+    },
+    "Serve la connessione e un account. Riprova tra poco." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "You need a connection and an account. Try again shortly."
+          }
+        }
+      }
+    },
+    "Sistema" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "System"
+          }
+        }
+      }
+    },
+    "Solo tu vedi dove hai scattato: la posizione esatta resta su questo iPhone." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Only you can see where you took the photo: the exact location stays on this iPhone."
+          }
+        }
+      }
+    },
+    "Spot" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Spots"
+          }
+        }
+      }
+    },
+    "Spot della Community" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Community spots"
+          }
+        }
+      }
+    },
+    "Spot qui" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Spots here"
+          }
+        }
+      }
+    },
+    "Stiamo controllando la foto, di solito bastano pochi secondi. Puoi chiudere: se è confermata, la carta arriva da sola." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "We're checking the photo, it usually takes a few seconds. You can close this: if it's confirmed, the card arrives on its own."
+          }
+        }
+      }
+    },
+    "Suggeriti" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Suggested"
+          }
+        }
+      }
+    },
+    "Ti restano %lld segnalazioni questa settimana." : {},
+    "Tieni premuta una carta e scegli Aggiungi alle preferite." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Press and hold a card and choose Add to favourites."
+          }
+        }
+      }
+    },
+    "Togli dalle preferite" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Remove from favourites"
+          }
+        }
+      }
+    },
+    "Tra le più diffuse" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Among the most common"
+          }
+        }
+      }
+    },
+    "Tre colonne" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Three columns"
+          }
+        }
+      }
+    },
+    "Tutte le rarità" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "All rarities"
+          }
+        }
+      }
+    },
+    "Ultime: %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Latest: %@"
+          }
+        }
+      }
+    },
+    "Ultimi 7 giorni" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Last 7 days"
+          }
+        }
+      }
+    },
+    "Una colonna" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "One column"
+          }
+        }
+      }
+    },
+    "Vai alla mia posizione" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Go to my location"
+          }
+        }
+      }
+    },
+    "Valgono di più" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Worth the most"
+          }
+        }
+      }
+    },
+    "Valore a listino" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "List value"
+          }
+        }
+      }
+    },
+    "Velocità massima" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Top speed"
+          }
+        }
+      }
+    },
+    "Velocità max" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Top speed"
+          }
+        }
+      }
+    },
+    "Verifiche" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reviews"
+          }
+        }
+      }
+    },
+    "XP" : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "XP"
+          }
+        }
+      }
+    },
+    "Zona calda" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hot zone"
+          }
+        }
+      }
+    },
+    "Zona calda %@: %lld auto, %lld da Rara in su, %lld spotter, la più rara %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hot zone %@: %lld cars, %lld Rare or better, %lld spotters, rarest %@"
+          }
+        }
+      }
+    },
+    "Zone" : {},
+    "Zone calde" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hot zones"
+          }
+        }
+      }
+    },
+    "Zoom %@×" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zoom %@×"
+          }
+        }
+      }
+    },
+    "codice %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "code %@"
+          }
+        }
+      }
+    },
+    "da %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "from %@"
+          }
+        }
+      }
+    },
+    "da %@ a %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "from %1$@ to %2$@"
+          }
+        }
+      }
+    },
+    "dal %@ al %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "from %1$@ to %2$@"
+          }
+        }
+      }
+    },
+    "km/h" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "km/h"
+          }
+        }
+      }
+    },
+    "km/h top" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "km/h top"
+          }
+        }
+      }
+    },
+    "la tua carta" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "your card"
+          }
+        }
+      }
+    },
+    "spot della Community" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Community spots"
           }
         }
       }
