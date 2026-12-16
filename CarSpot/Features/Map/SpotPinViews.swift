@@ -128,7 +128,8 @@ final class SpotPinView: MKAnnotationView {
 
         collisionMode = .circle
         displayPriority = .required
-        canShowCallout = false
+        // Fumetto di sistema al tocco: marca e modello, rarità e zona, mentre si apre la carta.
+        canShowCallout = true
         isAccessibilityElement = true
         accessibilityTraits = .button
         accessibilityHint = String(localized: "Apre la carta")

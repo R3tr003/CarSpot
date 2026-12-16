@@ -114,6 +114,7 @@ struct UserAvatar: View {
             }
         }
         .frame(width: size, height: size)
+        .overlay { if AppServices.pro.isPro { proBadge } }
         .animation(reduceMotion ? nil : .easeOut(duration: 0.2), value: image == nil)
         .task(id: avatar) {
             guard let avatar else {
@@ -123,6 +124,26 @@ struct UserAvatar: View {
             image = await AvatarCache.shared.image(for: avatar)
         }
         .accessibilityHidden(true)
+    }
+
+    /// CarSpot Pro: anello oro fuori dal cerchio e stellina in basso a destra. Fuori dal frame,
+    /// così l'avatar non cambia misura nei layout.
+    private var proBadge: some View {
+        let ring = max(2, size * 0.05)
+        let star = max(16, size * 0.34)
+        return ZStack(alignment: .bottomTrailing) {
+            Circle()
+                .strokeBorder(CSColor.pro, lineWidth: ring)
+                .padding(-(ring + max(1.5, size * 0.03)))
+            Image(systemName: "star.fill")
+                .font(.system(size: star * 0.55, weight: .bold))
+                .foregroundStyle(CSColor.inkOnBright)
+                .frame(width: star, height: star)
+                .background(Circle().fill(CSColor.pro))
+                .overlay(Circle().strokeBorder(CSColor.base, lineWidth: max(1.5, star * 0.1)))
+                .offset(x: star * 0.12, y: star * 0.12)
+        }
+        .allowsHitTesting(false)
     }
 }
 

@@ -30,6 +30,17 @@ struct CommunityCellTests {
         #expect(a != far)
     }
 
+    /// Cella del territorio (250 m): contiene il punto e i suoi bordi misurano il lato.
+    @Test func territoryCellContainsThePointAndHasTheRightSize() throws {
+        let (lat, lon) = (45.0703, 7.6869)
+        let cell = try #require(CommunityCell.cell(latitude: lat, longitude: lon, sizeMeters: MapHost.territoryMeters))
+        #expect(abs(lat - cell.center.latitude) <= cell.halfLat)
+        #expect(abs(lon - cell.center.longitude) <= cell.halfLon)
+        let east = try #require(SpotCoordinate(latitude: cell.center.latitude,
+                                               longitude: cell.center.longitude + cell.halfLon))
+        #expect(abs(meters(cell.center, east) * 2 - MapHost.territoryMeters) < 1)
+    }
+
     @Test func invalidCoordinatesGiveNoCell() {
         #expect(CommunityCell.center(latitude: .nan, longitude: 7) == nil)
         #expect(CommunityCell.center(latitude: 91, longitude: 7) == nil)

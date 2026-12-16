@@ -7,6 +7,8 @@ import Foundation
 enum AppServices {
     static let auth: any AuthService = makeAuthService()
     static let analytics: any AnalyticsService = makeAnalyticsService()
+    static let ads: any AdService = makeAdService()
+    static let pro: any ProService = makeProService()
     /// Non isolato: gli errori si registrano anche fuori dal main actor.
     nonisolated static let errors: any ErrorReporting = makeErrorReporter()
 }

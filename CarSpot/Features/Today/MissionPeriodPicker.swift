@@ -36,6 +36,9 @@ struct MissionPeriodPicker: View {
             }
         }
         .sensoryFeedback(.selection, trigger: selection)
+        .onChange(of: selection) { _, new in
+            AppServices.analytics.track(.missionPeriodChanged(period: new.rawValue))
+        }
     }
 
     private func segmentButton(_ kind: MissionPeriodKind) -> some View {

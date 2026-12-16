@@ -2,7 +2,7 @@ import SwiftUI
 import SwiftData
 
 /// Primo setup del profilo, mostrato una sola volta dopo il primo accesso:
-/// benvenuto → nome e cognome → nome da spotter → permessi → foto → pronto. Non si salta; solo il passo permessi è
+/// benvenuto → nome e cognome → anno di nascita → nome da spotter → permessi → foto → pronto. Non si salta; solo il passo permessi è
 /// facoltativo al suo interno. `RootGate` lo mostra finché `account.needsSetup == true`.
 struct ProfileSetupFlow: View {
     let account: ProfileAccount
@@ -16,11 +16,13 @@ struct ProfileSetupFlow: View {
     @State private var errorMessage: String?
     @State private var firstName: String
     @State private var lastName: String
+    @AppStorage(AgeGate.birthYearKey) private var storedBirthYear = 0
+    @State private var birthYear = AgeGate.storedBirthYear > 0 ? AgeGate.storedBirthYear : ProfileSetupBirthYearStep.defaultYear()
     @FocusState private var nameFocused: Bool
     @FocusState private var realNameFocus: RealNameField?
 
-    // 0 benvenuto · 1 nome e cognome · 2 nome da spotter · 3 permessi · 4 foto · 5 pronto
-    private let stepCount = 6
+    // 0 benvenuto · 1 nome e cognome · 2 anno di nascita · 3 nome da spotter · 4 permessi · 5 foto · 6 pronto
+    private let stepCount = 7
 
     init(account: ProfileAccount) {
         self.account = account
@@ -32,7 +34,7 @@ struct ProfileSetupFlow: View {
     }
 
     /// Nomi stabili dei passi per le statistiche, nello stesso ordine di `step`.
-    private static let stepNames = ["welcome", "real_name", "username", "permissions", "photo", "done"]
+    private static let stepNames = ["welcome", "real_name", "birth_year", "username", "permissions", "photo", "done"]
 
 
     var body: some View {
@@ -53,10 +55,10 @@ struct ProfileSetupFlow: View {
         }
         // Ai passi con campi la tastiera si apre a transizione finita.
         .task(id: step) {
-            guard step == 1 || step == 2 else { return }
+            guard step == 1 || step == 3 else { return }
             try? await Task.sleep(for: .milliseconds(350))
             guard !Task.isCancelled else { return }
-            if step == 2 {
+            if step == 3 {
                 nameFocused = true
             } else if firstName.isEmpty {
                 realNameFocus = .first
@@ -68,7 +70,7 @@ struct ProfileSetupFlow: View {
 
     // MARK: - Struttura
 
-    /// Freccia indietro (dal nome in poi) e avanzamento a 5 segmenti; sul benvenuto
+    /// Freccia indietro (dal nome in poi) e avanzamento a 6 segmenti; sul benvenuto
     /// restano come spazio vuoto.
     private var backBar: some View {
         HStack {
@@ -97,10 +99,10 @@ struct ProfileSetupFlow: View {
         .padding(.top, CSSpace.sm)
     }
 
-    /// Cinque segmenti: accent per i passi fatti e quello attuale (passi 1-5; il benvenuto è a zero).
+    /// Sei segmenti: accent per i passi fatti e quello attuale (passi 1-6; il benvenuto è a zero).
     private var progressIndicator: some View {
         HStack(spacing: CSSpace.xs) {
-            ForEach(1...5, id: \.self) { index in
+            ForEach(1...6, id: \.self) { index in
                 Capsule()
                     .fill(index <= step ? CSColor.accent : CSColor.hairline)
                     .frame(width: CSSpace.lg, height: CSSpace.xxs)
@@ -109,11 +111,11 @@ struct ProfileSetupFlow: View {
         .animation(reduceMotion ? nil : .smooth(duration: 0.35), value: step)
         .opacity(step == 0 ? 0 : 1)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("Passo \(max(step, 1)) di 5")
+        .accessibilityLabel("Passo \(max(step, 1)) di 6")
         .accessibilityHidden(step == 0)
     }
 
-    /// Le sei pagine affiancate: scorrono in orizzontale con una molla senza rimbalzo
+    /// Le sette pagine affiancate: scorrono in orizzontale con una molla senza rimbalzo
     /// (o dissolvenza incrociata con "Riduci movimento").
     private var pager: some View {
         GeometryReader { geo in
@@ -146,20 +148,22 @@ struct ProfileSetupFlow: View {
                 onSubmit: { if canAdvance && !working { advance() } }
             )
         case 2:
+            ProfileSetupBirthYearStep(year: $birthYear)
+        case 3:
             ProfileSetupNameStep(
                 account: account,
                 checker: checker,
                 focused: $nameFocused,
-                errorMessage: step == 2 ? errorMessage : nil,
+                errorMessage: step == 3 ? errorMessage : nil,
                 onSubmit: { if canAdvance && !working { advance() } }
             )
-        case 3:
-            ProfileSetupPermissionsStep(location: location)
         case 4:
-            ProfileSetupPhotoStep(account: account, errorMessage: step == 4 ? errorMessage : nil)
+            ProfileSetupPermissionsStep(location: location)
+        case 5:
+            ProfileSetupPhotoStep(account: account, errorMessage: step == 5 ? errorMessage : nil)
         default:
             ProfileSetupReadyStep(username: checker.text, avatar: account.avatar,
-                                  errorMessage: step == 5 ? errorMessage : nil)
+                                  errorMessage: step == 6 ? errorMessage : nil)
         }
     }
 
@@ -200,7 +204,7 @@ struct ProfileSetupFlow: View {
     private var ctaTitle: LocalizedStringKey {
         switch step {
         case 0: "Iniziamo"
-        case 4: account.avatar != nil ? "Continua" : "Salta per ora"
+        case 5: account.avatar != nil ? "Continua" : "Salta per ora"
         case stepCount - 1: "Entra in CarSpot"
         default: "Continua"
         }
@@ -210,8 +214,8 @@ struct ProfileSetupFlow: View {
     private var canAdvance: Bool {
         switch step {
         case 1: ProfileSetupRealNameStep.isValid(first: firstName, last: lastName)
-        case 2: checker.canContinue
-        case 4: !account.isAvatarBusy
+        case 3: checker.canContinue
+        case 5: !account.isAvatarBusy
         default: true
         }
     }
@@ -233,9 +237,10 @@ struct ProfileSetupFlow: View {
         switch step {
         case 0: completed(.welcome); go(to: 1)
         case 1: saveRealName()
-        case 2: saveName()
-        case 3: completed(.permissions); go(to: 4)
-        case 4: completed(.photo); go(to: 5)
+        case 2: storedBirthYear = birthYear; completed(.birthYear); go(to: 3)
+        case 3: saveName()
+        case 4: completed(.permissions); go(to: 5)
+        case 5: completed(.photo); go(to: 6)
         default: finish()
         }
     }
@@ -277,7 +282,7 @@ struct ProfileSetupFlow: View {
         guard checker.canContinue else { return }
         if checker.status == .unchanged {
             completed(.username)
-            go(to: 3)
+            go(to: 4)
             return
         }
         let value = checker.text
@@ -289,7 +294,7 @@ struct ProfileSetupFlow: View {
                 AppServices.errors.metric(count: "profile.edit", attributes: ["field": "username", "origin": "setup"])
                 checker.markSaved()
                 completed(.username)
-                go(to: 3)
+                go(to: 4)
             } catch ProfileAccountError.usernameTaken {
                 checker.markTaken()
             } catch {
@@ -366,7 +371,7 @@ struct ProfileSetupPage<Content: View>: View {
     }
 }
 
-// MARK: - Passo 5 · Pronto
+// MARK: - Passo 6 · Pronto
 
 private struct ProfileSetupReadyStep: View {
     var username: String

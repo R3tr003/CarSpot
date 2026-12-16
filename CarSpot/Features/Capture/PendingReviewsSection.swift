@@ -79,6 +79,8 @@ struct PendingReviewsSection: View {
             let hadApproved = mine.contains { $0.status == .approved }
             reviews = Self.visible(mine)
             if hadApproved { await sync?.syncNow(force: true) }
+        } catch where ErrorSummary(error).isCancellation {
+            // Tab lasciata: niente da segnalare.
         } catch {
             reviewLog.error("Verifiche non caricate: \(error.localizedDescription)")
             AppServices.errors.record(error, area: .capture, step: "reviews_fetch")

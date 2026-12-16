@@ -136,6 +136,8 @@ struct RootGate: View {
             AnalyticsProfileSync.refresh(in: context)
             // Al report errori solo l'id Clerk: mai email, telefono o nome.
             AppServices.errors.setUser(id: id)
+            // RevenueCat: l'abbonamento arriva al webhook con questo id (stato Pro sul server).
+            AppServices.pro.identify(userId: id)
             if let backend = SupabaseBackend.shared {
                 // Se l'utente ha già finito il setup (cache locale) l'app si apre subito.
                 account.prepare(userId: id)
@@ -166,6 +168,7 @@ struct RootGate: View {
         case .signedOut:
             identifiedUserId = nil
             AppServices.errors.setUser(id: nil)
+            AppServices.pro.identify(userId: nil)
             if let old, old != .signedOut {
                 // Anche quando il server rifiuta la sessione salvata: via l'istantanea del profilo.
                 ProfileSnapshot.clear()
@@ -176,6 +179,7 @@ struct RootGate: View {
         case .guest:
             identifiedUserId = nil
             AppServices.errors.setUser(id: nil)
+            AppServices.pro.identify(userId: nil)
         }
     }
 

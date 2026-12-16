@@ -9,7 +9,7 @@ import MapKit
 /// Mostra le catture reali dell'utente (`SpotPin`, alimentate da `MapPinsFeed`) e dice
 /// al guscio quali carte sono state toccate con `onSelectionChange`.
 @MainActor
-final class MapHost: NSObject, MKMapViewDelegate {
+final class MapHost: NSObject, MKMapViewDelegate, UIGestureRecognizerDelegate {
     /// Lazy: `@State ... = MapHost()` si rivaluta a ogni init del guscio e ogni volta
     /// creerebbe (e butterebbe) una mappa vera sul main thread.
     private(set) lazy var mapView = MKMapView()
@@ -39,6 +39,8 @@ final class MapHost: NSObject, MKMapViewDelegate {
     /// Lato (in metri) dell'inquadratura di uno spot scelto dall'elenco: abbastanza vicino
     /// da staccarlo dal suo gruppo.
     private let focusMeters: CLLocationDistance = 400
+    /// Lato dell'inquadratura di un segnaposto toccato: vicino, si leggono le strade.
+    private let pinZoomMeters: CLLocationDistance = 250
     /// Miniature dei segnaposto, condivise con l'elenco della tab Mappa.
     let thumbnails = PinThumbnails()
     /// Database delle carte, per leggere le foto (lo passa `MapPinsFeed`).
@@ -61,6 +63,12 @@ final class MapHost: NSObject, MKMapViewDelegate {
     private var communityAnnotations: [UUID: CommunityAnnotation] = [:]
     /// Zone calde della Community (cerchi sotto le etichette delle strade).
     private var hotspotOverlays: [HotspotCircle] = []
+    /// Territorio: le celle con almeno una cattura, in un solo overlay (solo sul telefono).
+    private var territoryOverlay: MKMultiPolygon?
+    /// Carte di ogni cella del territorio, per il tocco sulla cella.
+    private var territoryCells: [TerritoryKey: [UUID]] = [:]
+    /// Lato di una cella del territorio in metri. Unico punto da cambiare.
+    nonisolated static let territoryMeters: Double = 250
     /// Spot della Community toccati (vuoto = nessuno).
     var onCommunitySelection: (@MainActor ([CommunitySpot]) -> Void)?
     /// Regione cambiata (gesto o codice): la tab Community ricarica gli spot del riquadro.
@@ -89,12 +97,14 @@ final class MapHost: NSObject, MKMapViewDelegate {
                                                                     emphasisStyle: .muted)
         mapView.pointOfInterestFilter = .excludingAll
         mapView.showsUserLocation = true
-        // "La mia posizione": pulsante di sistema fermo in alto al centro, sotto la status bar
-        // (quello integrato si sposta col margine del pannello).
+        // "La mia posizione" e bussola: fermi in alto a destra, sotto la status bar
+        // (quelli integrati si spostano col margine del pannello).
         mapView.showsUserTrackingButton = false
+        mapView.showsCompass = false
         addTrackingButton()
         mapView.register(SpotPinView.self, forAnnotationViewWithReuseIdentifier: SpotPinView.reuseID)
         mapView.register(SpotClusterView.self, forAnnotationViewWithReuseIdentifier: SpotClusterView.reuseID)
+        addTerritoryTap()
         mapView.isRotateEnabled = true
         mapView.isPitchEnabled = true
         mapView.autoresizingMask = [.flexibleWidth, .flexibleHeight]
@@ -127,6 +137,7 @@ final class MapHost: NSObject, MKMapViewDelegate {
             .map { SpotAnnotation(pin: $0) }
         for annotation in fresh { annotations[annotation.pin.id] = annotation }
         if !showsCommunity { mapView.addAnnotations(fresh) }
+        updateTerritory()
 
         // Senza posizione dell'utente (permesso negato) la mappa resterebbe sull'Europa:
         // si inquadrano le catture. Con la posizione ci pensa il primo fix.
@@ -138,7 +149,8 @@ final class MapHost: NSObject, MKMapViewDelegate {
 
     /// Dall'elenco della tab Mappa: inquadra le carte sopra il pannello e apre il loro
     /// pannello; se è una sola e il suo segnaposto resta visibile da solo, lo seleziona.
-    func focus(on ids: [UUID]) {
+    /// `onlyCloser`: la camera si muove solo se avvicina (tocco sulla mappa, non dall'elenco).
+    func focus(on ids: [UUID], onlyCloser: Bool = false) {
         let targets = ids.compactMap { annotations[$0] }
         guard !targets.isEmpty else { return }
         selectingInCode = true
@@ -148,7 +160,9 @@ final class MapHost: NSObject, MKMapViewDelegate {
         for target in targets {
             rect = rect.union(Self.square(around: target.coordinate, meters: focusMeters))
         }
-        mapView.setVisibleMapRect(rect, edgePadding: framingInsets, animated: !reduceMotion)
+        if !onlyCloser || isFartherThan(rect) {
+            mapView.setVisibleMapRect(rect, edgePadding: framingInsets, animated: !reduceMotion)
+        }
         onSelectionChange?(targets.map(\.pin.id))
 
         guard targets.count == 1, let target = targets.first else { return }
@@ -173,11 +187,76 @@ final class MapHost: NSObject, MKMapViewDelegate {
         mapView.removeAnnotations(on ? mine : others)
         mapView.addAnnotations(on ? others : mine)
         if on {
+            if let territoryOverlay { mapView.removeOverlay(territoryOverlay) }
             mapView.addOverlays(hotspotOverlays, level: .aboveRoads)
         } else {
             mapView.removeOverlays(hotspotOverlays)
+            if let territoryOverlay { mapView.addOverlay(territoryOverlay, level: .aboveRoads) }
         }
     }
+
+    // MARK: Territorio
+
+    /// Ricalcola le celle esplorate dai segnaposto; l'overlay cambia solo se cambiano le celle.
+    private func updateTerritory() {
+        var cells: [TerritoryKey: [UUID]] = [:]
+        var shapes: [TerritoryKey: MKPolygon] = [:]
+        for pin in pins {
+            guard let cell = CommunityCell.cell(latitude: pin.latitude, longitude: pin.longitude,
+                                                sizeMeters: Self.territoryMeters) else { continue }
+            let key = TerritoryKey(latitude: cell.center.latitude, longitude: cell.center.longitude)
+            cells[key, default: []].append(pin.id)
+            if shapes[key] == nil {
+                let (lat, lon) = (cell.center.latitude, cell.center.longitude)
+                var corners = [
+                    CLLocationCoordinate2D(latitude: lat - cell.halfLat, longitude: lon - cell.halfLon),
+                    CLLocationCoordinate2D(latitude: lat - cell.halfLat, longitude: lon + cell.halfLon),
+                    CLLocationCoordinate2D(latitude: lat + cell.halfLat, longitude: lon + cell.halfLon),
+                    CLLocationCoordinate2D(latitude: lat + cell.halfLat, longitude: lon - cell.halfLon),
+                ]
+                shapes[key] = MKPolygon(coordinates: &corners, count: corners.count)
+            }
+        }
+        let changed = Set(cells.keys) != Set(territoryCells.keys)
+        territoryCells = cells
+        guard changed else { return }
+        let old = territoryOverlay
+        territoryOverlay = shapes.isEmpty ? nil : MKMultiPolygon(Array(shapes.values))
+        guard !showsCommunity else { return }
+        if let old { mapView.removeOverlay(old) }
+        if let territoryOverlay { mapView.addOverlay(territoryOverlay, level: .aboveRoads) }
+    }
+
+    /// Tocco sulla mappa: dentro una cella del territorio inquadra le sue carte e apre il pannello.
+    private func addTerritoryTap() {
+        let tap = UITapGestureRecognizer(target: self, action: #selector(territoryTapped(_:)))
+        tap.delegate = self
+        // Il doppio tocco resta lo zoom di MapKit.
+        for case let double as UITapGestureRecognizer in mapView.subviews.first?.gestureRecognizers ?? []
+        where double.numberOfTapsRequired == 2 {
+            tap.require(toFail: double)
+        }
+        mapView.addGestureRecognizer(tap)
+    }
+
+    @objc private func territoryTapped(_ tap: UITapGestureRecognizer) {
+        // Con uno spot aperto il tocco sulla mappa lo chiude soltanto (ci pensa MapKit).
+        guard tap.state == .ended, !showsCommunity, mapView.selectedAnnotations.isEmpty else { return }
+        let point = tap.location(in: mapView)
+        var hit = mapView.hitTest(point, with: nil)
+        while let view = hit, !(view is MKAnnotationView) { hit = view.superview }
+        guard hit == nil else { return }
+        let coordinate = mapView.convert(point, toCoordinateFrom: mapView)
+        guard let cell = CommunityCell.cell(latitude: coordinate.latitude, longitude: coordinate.longitude,
+                                            sizeMeters: Self.territoryMeters),
+              let ids = territoryCells[TerritoryKey(latitude: cell.center.latitude, longitude: cell.center.longitude)]
+        else { return }
+        selectionFeedback.selectionChanged()
+        focus(on: ids)
+    }
+
+    func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer,
+                           shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer) -> Bool { true }
 
     /// Sostituisce le zone calde; `zoneMeters` è il lato della zona (raggio ~0,6 lati).
     func apply(hotspots: [CommunityHotspot], zoneMeters: Double) {
@@ -266,7 +345,8 @@ final class MapHost: NSObject, MKMapViewDelegate {
                      right: CSSpace.lg + CSSpace.xs)
     }
 
-    /// `MKUserTrackingButton` in un cerchio di vetro nativo, agganciato all'area sicura in alto.
+    /// `MKUserTrackingButton` in un cerchio di vetro nativo in alto a destra; sotto, la bussola
+    /// (compare solo se la mappa è ruotata).
     private func addTrackingButton() {
         let glass = UIVisualEffectView(effect: {
             let effect = UIGlassEffect(style: .regular)
@@ -276,12 +356,17 @@ final class MapHost: NSObject, MKMapViewDelegate {
         glass.cornerConfiguration = .capsule()
         let button = MKUserTrackingButton(mapView: mapView)
         button.tintColor = UIColor(CSColor.ink)
-        for view in [glass, button] as [UIView] { view.translatesAutoresizingMaskIntoConstraints = false }
+        let compass = MKCompassButton(mapView: mapView)
+        compass.compassVisibility = .adaptive
+        for view in [glass, button, compass] as [UIView] { view.translatesAutoresizingMaskIntoConstraints = false }
         glass.contentView.addSubview(button)
         mapView.addSubview(glass)
+        mapView.addSubview(compass)
         NSLayoutConstraint.activate([
             glass.topAnchor.constraint(equalTo: mapView.safeAreaLayoutGuide.topAnchor, constant: CSSpace.xs),
-            glass.centerXAnchor.constraint(equalTo: mapView.centerXAnchor),
+            glass.trailingAnchor.constraint(equalTo: mapView.safeAreaLayoutGuide.trailingAnchor, constant: -CSSpace.lg),
+            compass.topAnchor.constraint(equalTo: glass.bottomAnchor, constant: CSSpace.sm),
+            compass.centerXAnchor.constraint(equalTo: glass.centerXAnchor),
             glass.widthAnchor.constraint(equalToConstant: CSSize.minTap),
             glass.heightAnchor.constraint(equalToConstant: CSSize.minTap),
             button.centerXAnchor.constraint(equalTo: glass.contentView.centerXAnchor),
@@ -370,6 +455,16 @@ final class MapHost: NSObject, MKMapViewDelegate {
     }
 
     func mapView(_ mapView: MKMapView, rendererFor overlay: MKOverlay) -> MKOverlayRenderer {
+        if let territory = overlay as? MKMultiPolygon {
+            // Celle piatte e neutre (nero su mappa chiara, bianco su scura), mai l'accento:
+            // sulla mappa il colore è solo quello delle rarità.
+            let renderer = MKMultiPolygonRenderer(multiPolygon: territory)
+            let ink = UIColor(CSColor.ink)
+            renderer.fillColor = ink.withAlphaComponent(0.12)
+            renderer.strokeColor = ink.withAlphaComponent(0.35)
+            renderer.lineWidth = 1
+            return renderer
+        }
         guard let circle = overlay as? HotspotCircle else { return MKOverlayRenderer(overlay: overlay) }
         let renderer = MKCircleRenderer(circle: circle)
         let color = UIColor(circle.rarity.color)
@@ -415,6 +510,7 @@ final class MapHost: NSObject, MKMapViewDelegate {
         let community = members.compactMap { ($0 as? CommunityAnnotation)?.spot }
         if !community.isEmpty {
             selectionFeedback.selectionChanged()
+            if let single = view.annotation as? CommunityAnnotation { zoom(to: single.coordinate) }
             onCommunitySelection?(community)
             return
         }
@@ -429,7 +525,37 @@ final class MapHost: NSObject, MKMapViewDelegate {
         }
         guard !ids.isEmpty, !selectingInCode else { return }
         selectionFeedback.selectionChanged()
-        onSelectionChange?(ids)
+        if let spot = view.annotation as? SpotAnnotation {
+            zoom(to: spot.coordinate)
+            onSelectionChange?(ids)
+        } else {
+            // Gruppo: zoom sulle sue foto (si divide se sono lontane) e pannello del gruppo.
+            // Dopo il callback: `focus` deseleziona, e MapKit sta ancora selezionando.
+            Task { @MainActor [weak self] in self?.focus(on: ids, onlyCloser: true) }
+        }
+    }
+
+    /// Segnaposto toccato: zoom fino a ~250 m col pin al centro della mappa sopra il pannello.
+    /// Se sei già più vicino la scala resta quella, il pin si centra soltanto.
+    private func zoom(to coordinate: CLLocationCoordinate2D) {
+        // Il pannello dello spot si apre sempre a metà: si inquadra per quello.
+        var insets = framingInsets
+        insets.bottom = mapView.bounds.height * framingMaxFraction + CSSpace.lg
+        var rect = Self.square(around: coordinate, meters: pinZoomMeters)
+        let fitted = mapView.mapRectThatFits(rect, edgePadding: insets)
+        let current = mapView.visibleMapRect.size.width
+        if current < fitted.size.width {
+            let side = rect.size.width * current / fitted.size.width
+            let center = MKMapPoint(coordinate)
+            rect = MKMapRect(x: center.x - side / 2, y: center.y - side / 2, width: side, height: side)
+        }
+        mapView.setVisibleMapRect(rect, edgePadding: insets, animated: !reduceMotion)
+    }
+
+    /// La vista attuale è più larga di come sarebbe inquadrando `rect` (margini del pannello compresi).
+    private func isFartherThan(_ rect: MKMapRect) -> Bool {
+        let fitted = mapView.mapRectThatFits(rect, edgePadding: framingInsets)
+        return mapView.visibleMapRect.size.width > fitted.size.width * 1.1
     }
 
     func mapView(_ mapView: MKMapView, didDeselect view: MKAnnotationView) {
@@ -442,6 +568,12 @@ final class MapHost: NSObject, MKMapViewDelegate {
             self.onCommunitySelection?([])
         }
     }
+}
+
+/// Centro di una cella del territorio (deterministico: stessi valori per la stessa cella).
+struct TerritoryKey: Hashable {
+    let latitude: Double
+    let longitude: Double
 }
 
 /// Cerchio di una zona calda: porta al renderer la rarità più alta e quanto è calda.

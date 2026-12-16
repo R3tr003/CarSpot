@@ -53,6 +53,7 @@ struct CaptureHistoryView: View {
                         PrimaryButton(title: "Scatta una foto", icon: "camera.fill", action: onShoot)
                         PendingReviewsSection(refreshToken: isCameraPresented)
                     }
+                    CaptureQuotaGauge()
                     if stored.isEmpty {
                         if sync?.isRestoring == true { historySkeleton } else { emptyState }
                     } else {

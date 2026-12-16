@@ -143,6 +143,8 @@ final class SyncService {
                     "pending": .int(pendingCount(userId: userId)),
                 ])
             }
+        } catch where ErrorSummary(error).isCancellation {
+            // Annullato (es. tab lasciata): il prossimo sync riprova, niente da segnalare.
         } catch {
             Self.log.error("Pull non riuscito: \(error.localizedDescription, privacy: .public)")
             AppServices.errors.record(error, area: .sync, step: "pull")
@@ -498,6 +500,7 @@ final class SyncService {
     private func pullCommunityIgnoringErrors(store: any CloudStore, userId: String) async {
         do {
             try await pullCommunity(store: store, userId: userId)
+        } catch where ErrorSummary(error).isCancellation {
         } catch {
             Self.log.error("Pull missioni comuni non riuscito: \(error.localizedDescription, privacy: .public)")
         }

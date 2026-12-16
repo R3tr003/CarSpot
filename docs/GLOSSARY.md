@@ -65,6 +65,25 @@ Una marca di cui l'utente ha trovato tutti i modelli.
 Una carta che non corrisponde a nessuna versione né modello del catalogo; resta visibile nell'album con la
 foto dell'utente.
 
+## Community e classifiche
+
+**Partecipante**:
+Un giocatore che ha attivato "Partecipa alle classifiche" (14+): il suo profilo pubblico compare
+nelle classifiche e i suoi spot sulla mappa Community.
+_Avoid_: Utente pubblico
+
+**Quartiere**:
+Una zona di una città con confini veri (poligono sul server); una carta appartiene al quartiere che
+contiene la sua cella di ~50 m.
+_Avoid_: Area, zona (per il quartiere ufficiale)
+
+**Punti quartiere**:
+I punti che un partecipante fa in un quartiere in una settimana, dalle carte verificate catturate lì.
+
+**Conquista**:
+Il primo posto in un quartiere a fine settimana: dà PE e la corona sul quartiere per la settimana dopo.
+_Avoid_: Possesso, controllo
+
 ## Missioni e serie
 
 **Missione**:

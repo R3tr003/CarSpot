@@ -66,6 +66,8 @@ enum AppError: LocalizedError, Equatable, Sendable {
 
     private func countedAsShown() {
         AppServices.errors.metric(count: "ui.error", attributes: ["error": .string(caseName)])
+        let kind = caseName
+        Task { @MainActor in AppServices.analytics.track(.errorShown(kind: kind)) }
     }
 
     /// Nome del caso per le statistiche: mai il testo, nemmeno quello di `.custom`.

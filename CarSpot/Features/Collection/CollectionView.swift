@@ -16,6 +16,9 @@ struct CollectionView: View {
     @State private var model = GarageModel()
     @State private var cardsByID: [UUID: StoredCard] = [:]
     @State private var page = GaragePage.garage
+    /// L'album (1000+ modelli) si costruisce una volta e poi resta vivo dietro al Garage:
+    /// cambiare pagina non lo ricrea e il selettore non scatta.
+    @State private var albumBuilt = false
     @AppStorage("garageColumns") private var columnCount = 2
 
     /// Cambia quando cambiano le carte che contano per il Garage.
@@ -47,11 +50,12 @@ struct CollectionView: View {
 
     var body: some View {
         NavigationStack {
-            // Una sola scroll view per pagina: l'album ha la sua (testata agganciata, indice A–Z).
-            Group {
-                switch page {
-                case .garage: garage
-                case .album: CatalogAlbumView(onCapture: onCapture) { topBar }
+            // Una scroll view per pagina: l'album ha la sua (testata agganciata, indice A–Z).
+            ZStack {
+                garage.pageVisible(page == .garage)
+                if albumBuilt {
+                    CatalogAlbumView(onCapture: onCapture) { topBar }
+                        .pageVisible(page == .album)
                 }
             }
             .toolbar(.hidden, for: .navigationBar)
@@ -59,6 +63,13 @@ struct CollectionView: View {
             .containerBackground(.clear, for: .navigation)
         }
         .task { await CatalogStore.shared.load() }
+        // L'album si prepara poco dopo l'apertura, non al primo tocco su "Album".
+        .task {
+            try? await Task.sleep(for: .milliseconds(800))
+            albumBuilt = true
+        }
+        .onChange(of: page) { if page == .album { albumBuilt = true } }
+        .sensoryFeedback(.selection, trigger: page)
         // Correzioni di modello approvate nel frattempo: il pull porta solo le carte nuove.
         .task { _ = await CardCorrection.syncApproved(service: AppConfig.makeReviewService(), cards: stored) }
         .onChange(of: cardsSignature, initial: true) {
@@ -88,12 +99,9 @@ struct CollectionView: View {
     private var topBar: some View {
         VStack(alignment: .leading, spacing: CSSpace.md) {
             SheetHeader(title: "Garage")
-            Picker("Mostra", selection: $page) {
-                Text("Garage").tag(GaragePage.garage)
-                Text("Album").tag(GaragePage.album)
+            CSSegmentedControl("Mostra", selection: $page, options: [.garage, .album]) {
+                $0 == .garage ? Text("Garage") : Text("Album")
             }
-            .pickerStyle(.segmented)
-            .sensoryFeedback(.selection, trigger: page)
         }
     }
 
@@ -164,12 +172,14 @@ struct CollectionView: View {
     }
 
     private var columnPicker: some View {
-        Picker("Colonne", selection: Binding(get: { columns }, set: { columnCount = $0 })) {
-            Image(systemName: "rectangle.portrait").accessibilityLabel("Una colonna").tag(1)
-            Image(systemName: "square.grid.2x2").accessibilityLabel("Due colonne").tag(2)
-            Image(systemName: "square.grid.3x3").accessibilityLabel("Tre colonne").tag(3)
+        CSSegmentedControl("Colonne", selection: Binding(get: { columns }, set: { columnCount = $0 }),
+                           options: [1, 2, 3]) { count in
+            switch count {
+            case 1: Text(Image(systemName: "rectangle.portrait")).accessibilityLabel("Una colonna")
+            case 2: Text(Image(systemName: "square.grid.2x2")).accessibilityLabel("Due colonne")
+            default: Text(Image(systemName: "square.grid.3x3")).accessibilityLabel("Tre colonne")
+            }
         }
-        .pickerStyle(.segmented)
         .fixedSize()
         .sensoryFeedback(.selection, trigger: columnCount)
     }
@@ -265,6 +275,15 @@ struct CollectionView: View {
 
 /// Pagina del pannello Garage.
 enum GaragePage: Hashable { case garage, album }
+
+private extension View {
+    /// Pagina del Garage nascosta: resta costruita ma non si vede, non si tocca e VoiceOver la salta.
+    func pageVisible(_ visible: Bool) -> some View {
+        opacity(visible ? 1 : 0)
+            .allowsHitTesting(visible)
+            .accessibilityHidden(!visible)
+    }
+}
 
 /// "Tutte 12 · ♥ Preferite 3 · ● Comune 5 · ● Rara 4 …": "Tutte" una volta sola, Preferite
 /// e rarità si combinano. Selezionato = pieno (accent, o il colore della rarità) con testo inverso.

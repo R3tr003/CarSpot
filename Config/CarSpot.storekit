@@ -1,0 +1,88 @@
+{
+  "identifier" : "4F1C2A7E",
+  "nonRenewingSubscriptions" : [
+
+  ],
+  "products" : [
+
+  ],
+  "settings" : {
+    "_failTransactionsEnabled" : false,
+    "_locale" : "it_IT",
+    "_storefront" : "ITA",
+    "_storeKitErrors" : [
+
+    ]
+  },
+  "subscriptionGroups" : [
+    {
+      "id" : "21582001",
+      "localizations" : [
+
+      ],
+      "name" : "CarSpot Pro",
+      "subscriptions" : [
+        {
+          "adHocOffers" : [
+
+          ],
+          "codeOffers" : [
+
+          ],
+          "displayPrice" : "19.99",
+          "familyShareable" : false,
+          "groupNumber" : 1,
+          "internalID" : "6755000001",
+          "introductoryOffer" : null,
+          "localizations" : [
+            {
+              "description" : "5× catture e niente annunci",
+              "displayName" : "CarSpot Pro annuale",
+              "locale" : "it"
+            }
+          ],
+          "productID" : "com.carspot.andrea.app.pro.yearly",
+          "recurringSubscriptionPeriod" : "P1Y",
+          "referenceName" : "Pro annuale",
+          "subscriptionGroupID" : "21582001",
+          "type" : "RecurringSubscription",
+          "winbackOffers" : [
+
+          ]
+        },
+        {
+          "adHocOffers" : [
+
+          ],
+          "codeOffers" : [
+
+          ],
+          "displayPrice" : "2.99",
+          "familyShareable" : false,
+          "groupNumber" : 2,
+          "internalID" : "6755000002",
+          "introductoryOffer" : null,
+          "localizations" : [
+            {
+              "description" : "5× catture e niente annunci",
+              "displayName" : "CarSpot Pro mensile",
+              "locale" : "it"
+            }
+          ],
+          "productID" : "com.carspot.andrea.app.pro.monthly",
+          "recurringSubscriptionPeriod" : "P1M",
+          "referenceName" : "Pro mensile",
+          "subscriptionGroupID" : "21582001",
+          "type" : "RecurringSubscription",
+          "winbackOffers" : [
+
+          ]
+        }
+      ]
+    }
+  ],
+  "version" : {
+    "major" : 4,
+    "minor" : 0
+  }
+}

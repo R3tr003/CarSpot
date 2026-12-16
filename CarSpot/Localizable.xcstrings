@@ -3349,16 +3349,6 @@
         }
       }
     },
-    "Passo %lld di 5" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Step %lld of 5"
-          }
-        }
-      }
-    },
     "PE" : {
       "comment" : "Punti esperienza (abbreviazione).",
       "localizations" : {
@@ -6291,6 +6281,402 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Community spots"
+          }
+        }
+      }
+    },
+    "Quando sei nato?" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "When were you born?"
+          }
+        }
+      }
+    },
+    "Ci serve solo l'anno, per mostrarti annunci adatti alla tua età. Resta su questo iPhone." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "We only need the year, to show you ads that suit your age. It stays on this iPhone."
+          }
+        }
+      }
+    },
+    "Anno di nascita" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Year of birth"
+          }
+        }
+      }
+    },
+    "Non indicato" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Not set"
+          }
+        }
+      }
+    },
+    "Privacy annunci" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ad privacy"
+          }
+        }
+      }
+    },
+    "Passo %lld di 6" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Step %lld of 6"
+          }
+        }
+      }
+    },
+    "Guarda un video: 2 scatti senza annunci" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Watch a video: 2 shots without ads"
+          }
+        }
+      }
+    },
+    "CarSpot Pro" : {
+      "shouldTranslate" : false
+    },
+    "Pro" : {
+      "shouldTranslate" : false
+    },
+    "Sblocca tutto" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Unlock everything"
+          }
+        }
+      }
+    },
+    "Più catture ogni giorno e nessuna pubblicità tra te e la prossima carta." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "More captures every day and no ads between you and your next card."
+          }
+        }
+      }
+    },
+    "5× catture" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "5× captures"
+          }
+        }
+      }
+    },
+    "%lld al giorno e %lld a settimana, invece di %lld e %lld." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld a day and %2$lld a week, instead of %3$lld and %4$lld."
+          }
+        }
+      }
+    },
+    "Niente pubblicità" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No ads"
+          }
+        }
+      }
+    },
+    "Nessun annuncio dopo gli scatti, mai." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No ads after your shots, ever."
+          }
+        }
+      }
+    },
+    "Sostieni CarSpot" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Support CarSpot"
+          }
+        }
+      }
+    },
+    "Ci aiuti a riconoscere sempre più modelli." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "You help us recognise more and more models."
+          }
+        }
+      }
+    },
+    "Gli abbonamenti non sono ancora disponibili. Riprova più tardi." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Subscriptions aren't available yet. Try again later."
+          }
+        }
+      }
+    },
+    "Annuale" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Yearly"
+          }
+        }
+      }
+    },
+    "Mensile" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Monthly"
+          }
+        }
+      }
+    },
+    "%@ al mese" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ a month"
+          }
+        }
+      }
+    },
+    "Un momento…" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "One moment…"
+          }
+        }
+      }
+    },
+    "Diventa Pro" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Go Pro"
+          }
+        }
+      }
+    },
+    "Ripristina acquisti" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Restore purchases"
+          }
+        }
+      }
+    },
+    "Si rinnova da solo. Disdici quando vuoi nelle Impostazioni di iPhone, almeno 24 ore prima del rinnovo." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Renews automatically. Cancel anytime in iPhone Settings, at least 24 hours before renewal."
+          }
+        }
+      }
+    },
+    "Nessun abbonamento Pro da ripristinare su questo Apple ID." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No Pro subscription to restore on this Apple ID."
+          }
+        }
+      }
+    },
+    "Attivo" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Active"
+          }
+        }
+      }
+    },
+    "Gestisci abbonamento" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Manage subscription"
+          }
+        }
+      }
+    },
+    "Passa a CarSpot Pro" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Upgrade to CarSpot Pro"
+          }
+        }
+      }
+    },
+    "5× catture, niente annunci" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "5× captures, no ads"
+          }
+        }
+      }
+    },
+    "Questa settimana" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This week"
+          }
+        }
+      }
+    },
+    "Catture di oggi" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Today's captures"
+          }
+        }
+      }
+    },
+    "Catture della settimana" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This week's captures"
+          }
+        }
+      }
+    },
+    "Finite" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Used up"
+          }
+        }
+      }
+    },
+    "%lld%%" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld%%"
+          }
+        }
+      }
+    },
+    "Di nuovo disponibili %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Available again %@"
+          }
+        }
+      }
+    },
+    "Passa a Pro: 5× catture e niente annunci" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Go Pro: 5× captures and no ads"
+          }
+        }
+      }
+    },
+    "Catture finite per questa settimana" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No captures left this week"
+          }
+        }
+      }
+    },
+    "Catture finite per oggi" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No captures left today"
+          }
+        }
+      }
+    },
+    "Passa a Pro" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Go Pro"
+          }
+        }
+      }
+    },
+    "Termini" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Terms"
           }
         }
       }

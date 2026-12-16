@@ -34,6 +34,9 @@ final class SpotAnnotation: NSObject, RarityAnnotation {
     let pin: SpotPin
     var coordinate: CLLocationCoordinate2D { pin.coordinate }
     var rarity: Rarity { pin.rarity }
+    /// Fumetto al tocco: "Ferrari 488" / "Epica · Vanchiglia".
+    var title: String? { pin.title }
+    var subtitle: String? { [rarity.localizedName, pin.area].filter { !$0.isEmpty }.joined(separator: " · ") }
     init(pin: SpotPin) { self.pin = pin }
 }
 
@@ -47,6 +50,11 @@ final class CommunityAnnotation: NSObject, RarityAnnotation {
         self.spot = spot
         rarity = Rarity(rawValue: spot.rarity) ?? .comune
         coordinate = CLLocationCoordinate2D(latitude: spot.cellLat, longitude: spot.cellLon)
+    }
+
+    var title: String? { "\(spot.make) \(spot.model)" }
+    var subtitle: String? {
+        [rarity.localizedName, spot.spottedArea ?? ""].filter { !$0.isEmpty }.joined(separator: " · ")
     }
 
     /// "Ferrari 488, rarità Epica, Vanchiglia, spot della Community".

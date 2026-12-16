@@ -11,6 +11,13 @@ enum CommunityCell {
     /// `nil` se il centro cadrebbe fuori dalle coordinate valide (vicino ai poli o
     /// all'antimeridiano): meglio non condividere che mandare una cella sbagliata.
     static func center(latitude: Double, longitude: Double) -> SpotCoordinate? {
+        cell(latitude: latitude, longitude: longitude, sizeMeters: sizeMeters)?.center
+    }
+
+    /// Cella di lato `sizeMeters` (stessa griglia, anche per il territorio sulla mappa):
+    /// centro e mezzi lati in gradi, per disegnarla.
+    static func cell(latitude: Double, longitude: Double,
+                     sizeMeters: Double) -> (center: SpotCoordinate, halfLat: Double, halfLon: Double)? {
         guard SpotCoordinate(latitude: latitude, longitude: longitude) != nil else { return nil }
         let latStep = sizeMeters / metersPerDegree
         let row = (latitude / latStep).rounded(.down)
@@ -18,7 +25,8 @@ enum CommunityCell {
         // Larghezza in gradi decisa dalla fila (non dal punto): celle quadrate e stabili.
         let lonStep = latStep / max(cos(centerLatitude * .pi / 180), 0.01)
         let column = (longitude / lonStep).rounded(.down)
-        return SpotCoordinate(latitude: centerLatitude, longitude: (column + 0.5) * lonStep)
+        guard let center = SpotCoordinate(latitude: centerLatitude, longitude: (column + 0.5) * lonStep) else { return nil }
+        return (center, latStep / 2, lonStep / 2)
     }
 }
 

@@ -15,6 +15,11 @@ l'icona o il modello di riconoscimento, o servono i launch argument per le prove
 - **Xcode fermo su "Preparing Editor Functionality"** o `simctl` che non risponde:
   CoreSimulator appeso → `killall -9 com.apple.CoreSimulator.CoreSimulatorService`, poi
   `xcrun simctl shutdown all`. Non cancella nulla; mai `erase`.
+- **Info.plist:** generato da Xcode (`INFOPLIST_KEY_…`) + `Config/CarSpot-Info.plist` (fuori da
+  `CarSpot/` apposta: nel gruppo sincronizzato verrebbe copiato come risorsa) per le chiavi che i
+  build setting non sanno scrivere: `GADApplicationIdentifier = $(ADMOB_APP_ID)` (senza, l'SDK
+  annunci si ferma all'avvio) e `SKAdNetworkItems`. `ADMOB_APP_ID` = App ID vero di CarSpot anche in
+  Debug (va bene con le unità di prova di `AppConfig`). Controllo: `plutil -p build/Build/Products/Debug-iphonesimulator/CarSpot.app/Info.plist`.
 - **Pacchetti Swift:** le build da riga di comando li prendono da `.spm-cache/` (uno solo,
   ~5 GB, condiviso). Pacchetto aggiunto via pbxproj → in Xcode serve Reset Package Caches.
 - **Icona app (`AppIcon.icon`):** i livelli si rigenerano con `design/icon/build_icon_layers.py`;
@@ -32,3 +37,7 @@ l'icona o il modello di riconoscimento, o servono i launch argument per le prove
   `-sampleDetails YES` (schede auto d'esempio sui modelli senza `CatalogModelDetails`),
   `-sentryReplay YES` (Session Replay in debug, spento di default: falsa le prove di fluidità),
   `-celebrateLevel N` (mostra la celebrazione del livello N all'avvio, non tocca il livello salvato).
+  `-pro YES` (finge CarSpot Pro: niente annunci né paywall), `-noQuota YES` (catture senza limite).
+- **Acquisti in prova:** `Config/CarSpot.storekit` è collegato allo schema (Run → Options →
+  StoreKit Configuration): prodotti Pro finti, gestibili da Debug → StoreKit → Manage Transactions.
+  Fuori da una run di Xcode i prodotti non esistono finché non ci sono su App Store Connect.

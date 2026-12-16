@@ -75,26 +75,15 @@ struct AlbumSuggestions: View {
     }
 }
 
-/// Segmentato nativo Tutte / Trovate / Da trovare.
+/// Segmentato Tutte / Trovate / Da trovare.
 struct AlbumOwnershipPicker: View {
     let selection: Ownership
     let onChange: @MainActor (Ownership) -> Void
 
-    @Environment(\.dynamicTypeSize) private var typeSize
-
-    private var picker: some View {
-        Picker("Mostra", selection: Binding(get: { selection }, set: onChange)) {
-            ForEach(Ownership.allCases, id: \.self) { Text($0.title).tag($0) }
-        }
-    }
-
     var body: some View {
-        // Con Dynamic Type da accessibilità il segmentato taglia i titoli: meglio un menu.
-        if typeSize.isAccessibilitySize {
-            picker.pickerStyle(.menu)
-        } else {
-            picker.pickerStyle(.segmented)
-        }
+        CSSegmentedControl("Mostra", selection: Binding(get: { selection }, set: onChange),
+                           options: Ownership.allCases) { Text($0.title) }
+            .sensoryFeedback(.selection, trigger: selection)
     }
 }
 

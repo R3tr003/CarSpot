@@ -40,6 +40,11 @@ xcodebuild -project CarSpot.xcodeproj -scheme CarSpot -configuration Debug \
   condivisione Community attivata dall'utente, opt-in; decisione 2026-11-09). La posizione
   esatta resta solo sul dispositivo (SwiftData, esclusa da `CloudCard`) e la vede solo il
   proprietario sulla sua mappa. Analytics e log: nessuna coordinata, neanche la cella.
+  Annunci (AdMob): mai posizione (`coarseLocationCollectionEnabled = false`), mai età o anno di
+  nascita (restano sul telefono); età sconosciuta = trattata da minore.
+  Profilo pubblico e classifiche ([ADR 0003](docs/adr/0003-profilo-pubblico-classifiche-conquista.md)):
+  solo con "Partecipa alle classifiche" (opt-in, 14+ verificato sul telefono); pubblici nome
+  utente, avatar, livello, PE, carte per rarità e quartieri. Mai il nome accanto a uno spot o a un orario.
 - **Chiavi API solo sul server:** il riconoscimento passa sempre dalla Edge Function
   `recognize` (cartella `supabase/`), che riceve solo l'immagine già anonimizzata.
 - **Dipendenze esterne dietro protocollo:** implementazione Mock/locale (default, offline) e

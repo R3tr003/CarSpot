@@ -183,6 +183,8 @@ final class CaptureViewModel {
         captureSource = source == "library" ? .library : .camera
         pipelineStart = .now
         AppServices.errors.metric(count: "capture.started")
+        // Ogni 2 scatti l'annuncio a schermo intero, mentre il riconoscimento lavora sotto.
+        AppServices.ads.shotTaken()
         clearCapture()
         errorMessage = nil
         phase = .processing
@@ -539,6 +541,8 @@ final class CaptureViewModel {
 
     /// Esito (e durata) della pipeline. Un riconoscimento ripetuto conta come nuovo esito.
     private func finish(_ outcome: Outcome, candidates: Int = 0) {
+        // Conta la cattura arrivata al riconoscimento (anche senza auto), non gli errori tecnici.
+        if outcome == .success || outcome == .noVehicle { CaptureQuotaStore.shared.record() }
         let elapsed = ContinuousClock.now - pipelineStart
         let ms = Double(elapsed.components.seconds) * 1_000
             + Double(elapsed.components.attoseconds) / 1_000_000_000_000_000
@@ -692,7 +696,14 @@ final class CaptureViewModel {
         let kind = errorRetry
         errorMessage = nil
         if kind != .dismiss {
-            AppServices.analytics.track(.captureRetried(reason: String(describing: kind)))
+            // Nomi espliciti: rinominare il caso non cambia l'evento.
+            let reason = switch kind {
+            case .anonymize: "anonymize"
+            case .recognize: "recognize"
+            case .save: "save"
+            case .dismiss: "dismiss"
+            }
+            AppServices.analytics.track(.captureRetried(reason: reason))
         }
         switch kind {
         case .recognize:

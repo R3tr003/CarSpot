@@ -50,3 +50,9 @@ verify_jwt = false
 [functions.clerk-webhook]
 enabled = true
 verify_jwt = false
+
+# Webhook RevenueCat → Supabase (stato Pro). Lo chiama RevenueCat, non l'app: niente JWT,
+# la sicurezza è l'header Authorization (secret REVENUECAT_WEBHOOK_AUTH).
+[functions.revenuecat-webhook]
+enabled = true
+verify_jwt = false

@@ -147,6 +147,7 @@ struct CommunityMapView: View {
     private func setSharing(_ on: Bool) {
         if let sync { Task { await sync.setCommunitySharing(on) } } else { CommunitySharing.setEnabled(on) }
         sharing = on
+        AppServices.analytics.track(.settingChanged(setting: "community_sharing", value: on ? "on" : "off", origin: "map"))
     }
 
     /// Invito a condividere: anteprima di come appaiono spot e zone calde, poi un'azione sola.

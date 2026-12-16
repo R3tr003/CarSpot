@@ -22,18 +22,29 @@ enum AccentChoice: String, CaseIterable, Identifiable {
         }
     }
 
-    /// Colori dinamici precalcolati (chiaro, scuro): uno solo per scelta, non uno per lettura.
-    private static let colors: [AccentChoice: Color] = Dictionary(uniqueKeysWithValues: allCases.map { choice in
-        let (light, dark): (UInt32, UInt32) = switch choice {
+    /// Tinte del preset (chiaro, scuro).
+    nonisolated var hexes: (light: UInt32, dark: UInt32) {
+        switch self {
         case .rosa: (0xB8125A, 0xFF84AE)
         case .lime: (0x456B00, 0xD4FF3A)
         case .acqua: (0x006A66, 0x3DD8D0)
         case .grafite: (0x151311, 0xF6F3EF)
         }
-        return (choice, CSColor.adaptive(light: light, dark: dark))
+    }
+
+    /// Colori dinamici precalcolati (chiaro, scuro): uno solo per scelta, non uno per lettura.
+    private static let colors: [AccentChoice: Color] = Dictionary(uniqueKeysWithValues: allCases.map { choice in
+        (choice, CSColor.adaptive(light: choice.hexes.light, dark: choice.hexes.dark))
     })
 
     var color: Color { Self.colors[self] ?? .accentColor }
+
+    /// Stesso colore a meno degli arrotondamenti fra spazi colore (±3 per canale).
+    nonisolated static func isClose(_ a: UInt32, _ b: UInt32) -> Bool {
+        [16, 8, 0].allSatisfy { shift in
+            abs(Int((a >> shift) & 0xFF) - Int((b >> shift) & 0xFF)) <= 3
+        }
+    }
 
     // MARK: Colore libero
 

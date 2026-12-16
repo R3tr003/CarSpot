@@ -16,7 +16,7 @@ enum AnalyticsSignInFailure: String, Sendable {
 
 /// Passi del setup profilo (nello stesso ordine in cui si completano).
 enum AnalyticsSetupStep: String, Sendable {
-    case welcome, realName = "real_name", username, permissions, photo
+    case welcome, realName = "real_name", birthYear = "birth_year", username, permissions, photo
 }
 
 enum AnalyticsPermission: String, Sendable {
@@ -86,6 +86,27 @@ enum AnalyticsEvent: Sendable {
     case realNameUpdated(origin: String)  // "setup" | "settings"
     case avatarUpdated(action: String)    // "set" | "removed"
     case analyticsDisabled
+
+    /// Impostazione cambiata. `setting`: "appearance" | "accent" | "community_sharing" | "birth_year";
+    /// `value`: solo valori enumerati ("dark", "rosa", "custom", "on", "set"…), mai l'anno o il colore.
+    case settingChanged(setting: String, value: String, origin: String)  // origin: "settings" | "map"
+    case mapModeChanged(mode: String)                    // "mine" | "community"
+    case mapRarityFiltered(rarity: String, mode: String) // "all" o valore di `Rarity`
+    case missionPeriodChanged(period: String)            // valore di `MissionPeriodKind`
+    case errorShown(kind: String)                        // `AppError.caseName`, mai il testo
+
+    // Limiti e Pro
+    case captureLimitReached(period: String, isPro: Bool)  // period: "day" | "week"; allo scatto bloccato
+    case paywallShown(source: String)     // "launch" | "capture_limit" | "capture_gauge" | "settings"
+    case paywallClosed(source: String, purchased: Bool)
+    case purchaseResult(product: String, result: String)  // result: "purchased" | "cancelled" | "pending" | "failed" | "restored"
+
+    // Annunci (mai età, anno di nascita o posizione)
+    case adShown(format: String)          // "interstitial" | "rewarded"
+    case adUnavailable(format: String)    // dovuto ma non ancora caricato: misura il fill
+    case adFreePassResult(earned: Bool)   // video con premio chiuso (guardato fino in fondo o no)
+    /// Esito di consenso Google e tracciamento Apple all'avvio degli annunci.
+    case adsConsentResolved(canRequestAds: Bool, tracking: String)  // "authorized" | "denied" | "restricted" | "not_asked"
 }
 
 /// Valore di una proprietà evento: solo tipi semplici, mai oggetti.

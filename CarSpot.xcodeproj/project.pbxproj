@@ -13,6 +13,11 @@
 		CA000033 /* Sentry in Frameworks */ = {isa = PBXBuildFile; productRef = CA000043 /* Sentry */; };
 		CA000034 /* FirebaseCore in Frameworks */ = {isa = PBXBuildFile; productRef = CA000044 /* FirebaseCore */; };
 		CA000035 /* FirebaseAnalyticsCore in Frameworks */ = {isa = PBXBuildFile; productRef = CA000045 /* FirebaseAnalyticsCore */; };
+		CA000036 /* GoogleMobileAds in Frameworks */ = {isa = PBXBuildFile; productRef = CA000046 /* GoogleMobileAds */; };
+		CA000037 /* GoogleUserMessagingPlatform in Frameworks */ = {isa = PBXBuildFile; productRef = CA000047 /* GoogleUserMessagingPlatform */; };
+		CA000038 /* RevenueCat in Frameworks */ = {isa = PBXBuildFile; productRef = CA000048 /* RevenueCat */; };
+		CA000039 /* RevenueCatAdMob in Frameworks */ = {isa = PBXBuildFile; productRef = CA000049 /* RevenueCatAdMob */; };
+		CA00003A /* RevenueCatUI in Frameworks */ = {isa = PBXBuildFile; productRef = CA00004A /* RevenueCatUI */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -46,6 +51,11 @@
 				CA000033 /* Sentry in Frameworks */,
 				CA000034 /* FirebaseCore in Frameworks */,
 				CA000035 /* FirebaseAnalyticsCore in Frameworks */,
+				CA000036 /* GoogleMobileAds in Frameworks */,
+				CA000037 /* GoogleUserMessagingPlatform in Frameworks */,
+				CA000038 /* RevenueCat in Frameworks */,
+				CA000039 /* RevenueCatAdMob in Frameworks */,
+				CA00003A /* RevenueCatUI in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -103,6 +113,11 @@
 				CA000043 /* Sentry */,
 				CA000044 /* FirebaseCore */,
 				CA000045 /* FirebaseAnalyticsCore */,
+				CA000046 /* GoogleMobileAds */,
+				CA000047 /* GoogleUserMessagingPlatform */,
+				CA000048 /* RevenueCat */,
+				CA000049 /* RevenueCatAdMob */,
+				CA00004A /* RevenueCatUI */,
 			);
 			productName = CarSpot;
 			productReference = CA000005 /* CarSpot.app */;
@@ -167,6 +182,10 @@
 				CA000022 /* XCRemoteSwiftPackageReference "mixpanel-swift" */,
 				CA000023 /* XCRemoteSwiftPackageReference "sentry-cocoa" */,
 				CA000024 /* XCRemoteSwiftPackageReference "firebase-ios-sdk" */,
+				CA000025 /* XCRemoteSwiftPackageReference "swift-package-manager-google-mobile-ads" */,
+				CA000026 /* XCRemoteSwiftPackageReference "swift-package-manager-google-user-messaging-platform" */,
+				CA000027 /* XCRemoteSwiftPackageReference "purchases-ios-spm" */,
+				CA000028 /* XCRemoteSwiftPackageReference "purchases-ios-admob" */,
 			);
 			productRefGroup = CA000004 /* Products */;
 			projectDirPath = "";
@@ -349,6 +368,7 @@
 		CA00000E /* Debug */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
+				ADMOB_APP_ID = "ca-app-pub-4832693655369608~3211763835";
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_STYLE = Automatic;
@@ -357,9 +377,12 @@
 				DEVELOPMENT_TEAM = CD6XZYNW86;
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = "Config/CarSpot-Info.plist";
+				INFOPLIST_KEY_CFBundleDisplayName = "Car Spot";
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.sports-games";
 				INFOPLIST_KEY_NSCameraUsageDescription = "CarSpot usa la fotocamera per riconoscere e collezionare le auto che incontri.";
 				INFOPLIST_KEY_NSLocationWhenInUseUsageDescription = "CarSpot usa la posizione per assegnare gli avvistamenti al quartiere giusto, senza mai mostrare la posizione esatta.";
+				INFOPLIST_KEY_NSUserTrackingUsageDescription = "Se lo consenti, gli annunci in CarSpot saranno più adatti a te. Le tue foto e la tua posizione non vengono mai usate.";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
@@ -382,6 +405,7 @@
 		CA00000F /* Release */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
+				ADMOB_APP_ID = "ca-app-pub-4832693655369608~3211763835";
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_STYLE = Automatic;
@@ -390,9 +414,12 @@
 				DEVELOPMENT_TEAM = CD6XZYNW86;
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = "Config/CarSpot-Info.plist";
+				INFOPLIST_KEY_CFBundleDisplayName = "Car Spot";
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.sports-games";
 				INFOPLIST_KEY_NSCameraUsageDescription = "CarSpot usa la fotocamera per riconoscere e collezionare le auto che incontri.";
 				INFOPLIST_KEY_NSLocationWhenInUseUsageDescription = "CarSpot usa la posizione per assegnare gli avvistamenti al quartiere giusto, senza mai mostrare la posizione esatta.";
+				INFOPLIST_KEY_NSUserTrackingUsageDescription = "Se lo consenti, gli annunci in CarSpot saranno più adatti a te. Le tue foto e la tua posizione non vengono mai usate.";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
@@ -523,6 +550,38 @@
 				minimumVersion = 13.1.1;
 			};
 		};
+		CA000025 /* XCRemoteSwiftPackageReference "swift-package-manager-google-mobile-ads" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/googleads/swift-package-manager-google-mobile-ads";
+			requirement = {
+				kind = upToNextMajorVersion;
+				minimumVersion = 13.12.0;
+			};
+		};
+		CA000026 /* XCRemoteSwiftPackageReference "swift-package-manager-google-user-messaging-platform" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/googleads/swift-package-manager-google-user-messaging-platform";
+			requirement = {
+				kind = upToNextMajorVersion;
+				minimumVersion = 3.1.0;
+			};
+		};
+		CA000027 /* XCRemoteSwiftPackageReference "purchases-ios-spm" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/RevenueCat/purchases-ios-spm";
+			requirement = {
+				kind = exactVersion;
+				version = 5.103.0;
+			};
+		};
+		CA000028 /* XCRemoteSwiftPackageReference "purchases-ios-admob" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/RevenueCat/purchases-ios-admob";
+			requirement = {
+				kind = exactVersion;
+				version = 5.103.0;
+			};
+		};
 /* End XCRemoteSwiftPackageReference section */
 
 /* Begin XCSwiftPackageProductDependency section */
@@ -555,6 +614,31 @@
 			isa = XCSwiftPackageProductDependency;
 			package = CA000024 /* XCRemoteSwiftPackageReference "firebase-ios-sdk" */;
 			productName = FirebaseAnalyticsCore;
+		};
+		CA000046 /* GoogleMobileAds */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = CA000025 /* XCRemoteSwiftPackageReference "swift-package-manager-google-mobile-ads" */;
+			productName = GoogleMobileAds;
+		};
+		CA000047 /* GoogleUserMessagingPlatform */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = CA000026 /* XCRemoteSwiftPackageReference "swift-package-manager-google-user-messaging-platform" */;
+			productName = GoogleUserMessagingPlatform;
+		};
+		CA000048 /* RevenueCat */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = CA000027 /* XCRemoteSwiftPackageReference "purchases-ios-spm" */;
+			productName = RevenueCat;
+		};
+		CA000049 /* RevenueCatAdMob */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = CA000028 /* XCRemoteSwiftPackageReference "purchases-ios-admob" */;
+			productName = RevenueCatAdMob;
+		};
+		CA00004A /* RevenueCatUI */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = CA000027 /* XCRemoteSwiftPackageReference "purchases-ios-spm" */;
+			productName = RevenueCatUI;
 		};
 /* End XCSwiftPackageProductDependency section */
 	};

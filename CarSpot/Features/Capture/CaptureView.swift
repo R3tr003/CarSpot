@@ -58,6 +58,9 @@ struct CaptureView: View {
                 if showHint, camera.isAvailable, vm.phase == .aiming {
                     hint.transition(.opacity)
                 }
+                if vm.phase == .aiming, AppServices.ads.canOfferAdFreePass, CaptureQuotaStore.shared.usage.canCapture {
+                    adFreePassButton.transition(.opacity)
+                }
                 // Il pannello della verifica gestisce da sé lo spazio: la scheda sta al centro.
                 if vm.phase != .submitted, !vm.isSubmittingReview { Spacer() }
                 VStack(spacing: CSSpace.md) {
@@ -131,6 +134,7 @@ struct CaptureView: View {
         }
         .onChange(of: pickerItem) { _, item in
             guard let item else { return }
+            guard CaptureQuotaStore.shared.usage.canCapture else { pickerItem = nil; return }
             Task {
                 do {
                     if let data = try await item.loadTransferable(type: Data.self) {
@@ -306,6 +310,21 @@ struct CaptureView: View {
             .glassEffect(.regular, in: .capsule)
     }
 
+    /// Facoltativo, solo quando il prossimo scatto avrebbe un annuncio: un video con premio
+    /// regala 2 scatti senza annunci.
+    private var adFreePassButton: some View {
+        Button {
+            Task { await AppServices.ads.watchForAdFreePass() }
+        } label: {
+            Label("Guarda un video: 2 scatti senza annunci", systemImage: "play.rectangle.fill")
+                .font(CSFont.caption()).foregroundStyle(CSColor.ink)
+                .padding(.vertical, CSSpace.sm).padding(.horizontal, CSSpace.md)
+                .frame(minHeight: CSSize.minTap)
+                .glassEffect(.regular.interactive(), in: .capsule)
+        }
+        .buttonStyle(CSPressStyle())
+    }
+
     /// Titolo e chiusura: la cattura si apre a tutto schermo sopra il pannello.
     private var topBar: some View {
         HStack {
@@ -369,7 +388,11 @@ struct CaptureView: View {
 
     // MARK: Aiming
 
-    private var aimingControls: some View {
+    @ViewBuilder private var aimingControls: some View {
+        if CaptureQuotaStore.shared.usage.canCapture { aimingShutter } else { CaptureLimitPanel() }
+    }
+
+    private var aimingShutter: some View {
         VStack(spacing: CSSpace.lg) {
             switch camera.status {
             case .ready:
@@ -480,7 +503,7 @@ struct CaptureView: View {
     }
 
     private func shoot() {
-        guard !shutterBusy, vm.phase == .aiming else { return }
+        guard !shutterBusy, vm.phase == .aiming, CaptureQuotaStore.shared.usage.canCapture else { return }
         shutterBusy = true
         flashCount += 1   // lampo + haptic nello stesso frame del tap
         withAnimation(.easeOut(duration: 0.2)) { showHint = false }

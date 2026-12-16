@@ -57,3 +57,34 @@ fluido). La Cattura è il tab `role: .search` ma apre `CaptureView` in
 Niente polilinee, solo marker. Le schermate sono **contenuto incorporabile**: niente
 sfondo/NavigationStack proprio (tranne Collection, che spinge al dettaglio), header via
 `SheetHeader` (titolo + share + avatar a destra).
+
+## Annunci (AdMob, dal 2026-11-12)
+`AppServices.ads: AdService` → `GoogleAdsService` se `AppConfig.isAdMobConfigured` (Debug: unità di
+prova Google; Release: unità vere "Cattura ogni 2 scatti" e "Pass senza annunci"), altrimenti `NoopAds`. Avvio in `RootShellView` a
+guscio sbloccato: consenso Google (UMP) → tracciamento Apple solo ai maggiorenni → SDK. Età da
+`AgeGate` (anno di nascita solo sul telefono, passo del setup + Impostazioni; sconosciuta = minore).
+`AdPolicy`: interstitial ogni 2 scatti, subito dopo lo scatto (`CaptureViewModel.runPipeline`);
+video con premio facoltativo in Cattura = 2 scatti senza annunci.
+Eventi annunci anche a RevenueCat (pagina Ads): adattatore `RevenueCatAdMob` (`loadAndTrack`, placement
+`capture_interstitial` / `ad_free_pass_rewarded`); il delegato si mette solo con
+`setTrackingFullScreenContentDelegate`. `purchases-ios-spm` e `purchases-ios-admob` alla stessa versione esatta.
+Tetto di classificazione per età (adulti: quello di AdMob, aperto; 13–17: T; sotto 13 o
+sconosciuta: G); le categorie bloccate su AdMob valgono per tutti. Raccolta posizione dell'SDK spenta.
+
+## CarSpot Pro e limiti (dal 2026-11-13; RevenueCat, Superwall scartato dall'utente lo stesso giorno)
+Paywall: quello di **RevenueCat** (RevenueCatUI `PaywallView`, `pw3df40f54694848fa` sull'offering
+`default`, modificabile da pannello/MCP) quando l'offering ne ha uno; altrimenti o offline il nativo
+`ProPaywallView`. L'offering si sceglie per placement (= `source`: `launch`, `capture_limit`,
+`capture_gauge`, `settings`) con le regole di Targeting. "Gestisci abbonamento" = Customer Center.
+`AppServices.pro: ProService` → `StorePro` (RevenueCat con la chiave `appl_…` in `AppConfig`,
+altrimenti StoreKit diretto per le prove). Paywall **nativo** `Features/Pro/ProPaywallView` (foglio
+dal controller più in alto, X a sinistra), a ogni apertura a chi non è Pro e da Cattura/Impostazioni.
+Pro = entitlement `car_spot_pro` di RevenueCat oppure abbonamento StoreKit attivo (`AppConfig.proProductIDs`).
+Prove: in Debug la chiave Test Store di RevenueCat (progetto `proj171d640d`, prodotti `monthly`/`yearly`, offering `default`); `Config/CarSpot.storekit` serve solo senza RevenueCat; `-pro YES` (DEBUG). Pro = niente annunci e limiti
+×5. Limiti in `Services/Pro/CaptureQuota` (5/giorno, 25/settimana di calendario; contano le catture
+arrivate al riconoscimento, anche senza auto), indicatore nella tab Cattura, blocco sulla fotocamera.
+Server: `Purchases.logIn` con l'id Clerk (`ProService.identify`, da `RootGate`); il webhook di
+RevenueCat chiama l'Edge Function `revenuecat-webhook` (header Authorization =
+`REVENUECAT_WEBHOOK_AUTH`) → `public.apply_pro_subscription` / `transfer_pro_subscriptions` →
+`private.pro_subscriptions` + `profiles.is_pro` (leggibile dai loggati, scritto solo dal server;
+migration 0021–0022).

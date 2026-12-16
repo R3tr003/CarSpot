@@ -1,0 +1,6 @@
+raw/
+out/
+
+# Log dei caricamenti
+*.log
+__pycache__/

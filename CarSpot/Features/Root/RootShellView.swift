@@ -74,6 +74,14 @@ struct RootShellView: View {
         // quindi riceve tutti i tocchi fuori dal pannello.
         MapSlot(host: mapHost, isActive: true)
             .ignoresSafeArea()
+            // Tab Mappa: filtro di rarità sulla mappa, lasciando libero il pulsante posizione.
+            .overlay(alignment: .top) {
+                if selection == .territory, spotIDs.isEmpty, communitySpots.isEmpty {
+                    MapRarityChips(rarity: $mapRarity)
+                        .padding(.trailing, CSSpace.lg + CSSize.minTap)
+                        .padding(.top, CSSpace.xs)
+                }
+            }
             .background { MapPinsFeed(host: mapHost, rarity: mapRarity) }
             #if DEBUG
             .background { DebugMapPinSeeder() }
@@ -82,6 +90,18 @@ struct RootShellView: View {
                 let manager = LocationManager()
                 location = manager
                 manager.request()
+            }
+            // Pro, consenso annunci e tracciamento solo a guscio sbloccato (non sopra l'attesa del
+            // profilo). Poi, a chi non è Pro, il paywall a ogni apertura (come Flighty).
+            .task(id: isLocked) {
+                guard !isLocked else { return }
+                await AppServices.pro.start()
+                // Pro: niente annunci, quindi niente consenso annunci né richiesta di tracciamento.
+                guard !AppServices.pro.isPro else { return }
+                await AppServices.ads.start()
+                try? await Task.sleep(for: .seconds(1))
+                guard !Task.isCancelled else { return }
+                AppServices.pro.presentPaywall(source: "launch")
             }
             .onAppear {
                 var instant = Transaction()
@@ -156,6 +176,14 @@ struct RootShellView: View {
         .environment(\.openSettings, AccountAction { accountSheet = .settings })
         .onChange(of: selection, initial: true) { _, screen in
             Self.trackTab(screen)
+        }
+        // In Mappa la mappa è lo schermo: pannello basso, l'elenco a un tiro. Uscendo torna a metà.
+        .onChange(of: selection) { old, new in
+            if new == .territory, spotIDs.isEmpty, detent == Self.mediumDetent {
+                detent = Self.smallDetent
+            } else if old == .territory, detent == Self.smallDetent {
+                detent = Self.mediumDetent
+            }
         }
         .presentationDetents([Self.smallDetent, Self.mediumDetent, .large], selection: $detent)
         .onChange(of: detent) { _, new in

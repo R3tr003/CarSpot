@@ -41,18 +41,14 @@ struct TerritoryView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: CSSpace.lg) {
                 SheetHeader(title: "Mappa")
-                Picker("Mostra", selection: $mode) {
-                    Text("I miei spot").tag(Mode.mine)
-                    Text("Community").tag(Mode.community)
+                CSSegmentedControl("Mostra", selection: $mode, options: [.mine, .community]) {
+                    $0 == .mine ? Text("I miei spot") : Text("Community")
                 }
-                .pickerStyle(.segmented)
                 if mode == .community {
-                    filterMenu
                     CommunityMapView(host: host, rarity: rarity, ownAreas: ownAreas)
                 } else if spots.isEmpty {
                     emptyMap
                 } else {
-                    filterMenu
                     if visible.isEmpty {
                         noResults
                     } else {
@@ -69,7 +65,14 @@ struct TerritoryView: View {
         // La mappa mostra la modalità della tab solo mentre la tab è aperta.
         .onAppear { host.setCommunityMode(mode == .community) }
         .onDisappear { host.setCommunityMode(false) }
-        .onChange(of: mode) { _, new in host.setCommunityMode(new == .community) }
+        .onChange(of: mode) { _, new in
+            host.setCommunityMode(new == .community)
+            AppServices.analytics.track(.mapModeChanged(mode: new == .community ? "community" : "mine"))
+        }
+        .onChange(of: rarity) { _, new in
+            AppServices.analytics.track(.mapRarityFiltered(rarity: new?.rawValue ?? "all",
+                                                           mode: mode == .community ? "community" : "mine"))
+        }
     }
 
     /// I propri quartieri, dal più recente (per i riepiloghi Community).
@@ -102,39 +105,6 @@ struct TerritoryView: View {
                 areaRow(area)
             }
         }
-    }
-
-    // MARK: Filtro
-
-    private var filterMenu: some View {
-        Menu {
-            Picker("Rarità", selection: $rarity) {
-                Text("Tutte le rarità").tag(Rarity?.none)
-                ForEach(Rarity.allCases) { rarity in
-                    Text(rarity.displayName).tag(Rarity?.some(rarity))
-                }
-            }
-        } label: {
-            HStack(spacing: CSSpace.xs) {
-                if let rarity {
-                    Circle().fill(rarity.color).frame(width: CSSize.statusDot, height: CSSize.statusDot)
-                    Text(rarity.displayName)
-                } else {
-                    Text("Tutte le rarità")
-                }
-                Image(systemName: "chevron.down").font(CSFont.micro.weight(.bold))
-            }
-            .font(CSFont.caption(13))
-            .foregroundStyle(CSColor.ink)
-            .lineLimit(1)
-            .padding(.horizontal, CSSpace.md)
-            .frame(minHeight: CSSize.minTap)
-            .background(Capsule().fill(CSColor.nested))
-            .contentShape(Capsule())
-        }
-        .sensoryFeedback(.selection, trigger: rarity)
-        .accessibilityLabel("Filtro rarità")
-        .accessibilityValue(rarity.map { $0.localizedName } ?? String(localized: "Tutte le rarità"))
     }
 
     // MARK: Blocchi

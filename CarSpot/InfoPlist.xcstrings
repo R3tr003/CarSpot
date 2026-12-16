@@ -46,6 +46,18 @@
           }
         }
       }
+    },
+    "NSUserTrackingUsageDescription" : {
+      "comment" : "Privacy - Tracking Usage Description",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Se lo consenti, gli annunci in CarSpot saranno più adatti a te. Le tue foto e la tua posizione non vengono mai usate."
+          }
+        }
+      }
     }
   },
   "version" : "1.0"

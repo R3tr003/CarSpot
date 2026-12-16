@@ -46,6 +46,9 @@ enum CSColor {
     static let appleButton = adaptive(light: 0x000000, dark: 0xFFFFFF)
     /// Errori (anche non bloccanti) e azioni distruttive. Sempre con icona o testo: in chiaro è vicino al rosa.
     static let danger = adaptive(light: 0xB42318, dark: 0xFF8A70)
+    /// Oro di CarSpot Pro: solo anello e stellina sull'avatar di chi è Pro (≥ 3:1 sui fondi,
+    /// diverso dall'oro della Leggendaria, che resta delle carte).
+    static let pro = adaptive(light: 0xA87A00, dark: 0xF2C14E)
     /// Stato completato (obiettivi fatti, conferme).
     static let success = adaptive(light: 0x16773F, dark: 0x3FD07F)
 

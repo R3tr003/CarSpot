@@ -1,4 +1,5 @@
 import SwiftUI
+import RevenueCatUI
 import SwiftData
 import AVFoundation
 import CoreLocation
@@ -25,9 +26,11 @@ struct SettingsView: View {
     @State private var showDeleteDialog = false
     @State private var isDeleting = false
     @State private var deleteErrorMessage: String?
+    @State private var showManageSubscription = false
     @AppStorage(AppAppearance.storageKey) private var appearance = AppAppearance.dark
     /// Opt-in Community: solo lettura qui, si scrive con `SyncService.setCommunitySharing`.
     @AppStorage(CommunitySharing.enabledKey) private var communitySharing = false
+    @AppStorage(AgeGate.birthYearKey) private var birthYear = 0
     private let auth = AppServices.auth
     private var showDeleteError: Binding<Bool> {
         Binding(get: { deleteErrorMessage != nil }, set: { if !$0 { deleteErrorMessage = nil } })
@@ -37,6 +40,7 @@ struct SettingsView: View {
         NavigationStack {
             List {
                 accountSection
+                proSection
                 privacySection
                 communitySection
                 permissionsSection
@@ -134,6 +138,30 @@ struct SettingsView: View {
         }
     }
 
+    /// Pro: stato e gestione per chi c'è già, paywall per gli altri.
+    private var proSection: some View {
+        Section {
+            if AppServices.pro.isPro {
+                LabeledContent("CarSpot Pro", value: String(localized: "Attivo"))
+                    .foregroundStyle(CSColor.ink)
+                Button("Gestisci abbonamento") { showManageSubscription = true }
+                    .foregroundStyle(CSColor.ink)
+            } else {
+                Button {
+                    AppServices.pro.presentPaywall(source: "settings")
+                } label: {
+                    LabeledContent("Passa a CarSpot Pro") {
+                        Text("5× catture, niente annunci").foregroundStyle(CSColor.inkSecondary)
+                    }
+                }
+                .foregroundStyle(CSColor.accent)
+            }
+        }
+        // Customer Center di RevenueCat: disdetta con questionario, cambio piano, rimborsi, supporto
+        // (si configura dal pannello RevenueCat, sezione Customer Center).
+        .presentCustomerCenter(isPresented: $showManageSubscription)
+    }
+
     private var privacySection: some View {
         Section {
             Toggle("Statistiche anonime", isOn: Binding(
@@ -154,6 +182,21 @@ struct SettingsView: View {
                     consent = value
                 }
             ))
+            Picker("Anno di nascita", selection: $birthYear) {
+                Text("Non indicato").tag(0)
+                ForEach(AgeGate.selectableYears(), id: \.self) { year in
+                    Text(verbatim: String(year)).tag(year)
+                }
+            }
+            .pickerStyle(.menu)
+            .foregroundStyle(CSColor.ink)
+            .onChange(of: birthYear) { _, year in Self.trackSetting("birth_year", year > 0 ? "set" : "cleared") }
+            if AppServices.ads.privacyOptionsRequired {
+                Button("Privacy annunci") {
+                    Task { await AppServices.ads.showPrivacyOptions() }
+                }
+                .foregroundStyle(CSColor.ink)
+            }
         } header: {
             Text("Privacy")
         } footer: {
@@ -172,11 +215,16 @@ struct SettingsView: View {
                         CommunitySharing.setEnabled(on)
                     }
                     communitySharing = on
+                    Self.trackSetting("community_sharing", on ? "on" : "off")
                 }
             ))
         } footer: {
             Text("Gli altri vedono le auto che catturi da ora in poi, in un punto approssimato a circa \(Int(CommunityCell.sizeMeters)) m. Il punto esatto resta sul tuo iPhone. Spegnendo, togliamo quelli già condivisi.")
         }
+    }
+
+    private static func trackSetting(_ setting: String, _ value: String) {
+        AppServices.analytics.track(.settingChanged(setting: setting, value: value, origin: "settings"))
     }
 
     private static func trackAnalyticsToggle(on: Bool) {
@@ -210,6 +258,7 @@ struct SettingsView: View {
                         store.choice = choice
                         AppServices.errors.metric(count: "settings.toggle",
                                                   attributes: ["setting": "accent", "value": .string(choice.rawValue)])
+                        Self.trackSetting("accent", choice.rawValue)
                     } label: {
                         Circle()
                             .fill(choice.color)
@@ -239,6 +288,10 @@ struct SettingsView: View {
         }
         .foregroundStyle(CSColor.ink)
         .sensoryFeedback(.selection, trigger: store.choice)
+        // Il selettore libero cambia a ogni trascinamento: si conta solo il passaggio al colore libero.
+        .onChange(of: store.customHex != nil) { _, custom in
+            if custom { Self.trackSetting("accent", "custom") }
+        }
     }
 
     /// Il selettore mostra il colore scelto così com'è; l'app usa la sua versione leggibile.
@@ -250,7 +303,12 @@ struct SettingsView: View {
             var (r, g, b): (CGFloat, CGFloat, CGFloat) = (0, 0, 0)
             UIColor(color).getRed(&r, green: &g, blue: &b, alpha: nil)
             let byte = { (c: CGFloat) in UInt32((min(max(c, 0), 1) * 255).rounded()) }
-            store.customHex = byte(r) << 16 | byte(g) << 8 | byte(b)
+            let hex = byte(r) << 16 | byte(g) << 8 | byte(b)
+            // Il selettore riscrive il colore che gli si passa (anche dopo il tocco di un preset,
+            // letto in una sola variante chiaro/scuro): solo un colore diverso è una scelta vera.
+            let shown = store.customHex.map { [$0] } ?? [store.choice.hexes.light, store.choice.hexes.dark]
+            guard !shown.contains(where: { AccentChoice.isClose($0, hex) }) else { return }
+            store.customHex = hex
         }
     }
 
@@ -263,6 +321,7 @@ struct SettingsView: View {
             .onChange(of: appearance) { _, value in
                 AppServices.errors.metric(count: "settings.toggle",
                                           attributes: ["setting": "appearance", "value": .string(value.rawValue)])
+                Self.trackSetting("appearance", value.rawValue)
             }
             accentRow
             Button(action: openSystemSettings) {

@@ -100,7 +100,7 @@ se concesso.
 
 | Evento | Quando parte | Proprietà | File : funzione |
 |---|---|---|---|
-| `setup_step_completed` | Si passa oltre un passo | `step`: `welcome` \| `real_name` \| `username` \| `permissions` \| `photo` (la foto conta anche se saltata: chi la imposta lo dice `avatar_updated`) | `Features/Onboarding/ProfileSetupFlow.swift` : `advance()`, `saveRealName()`, `saveName()` |
+| `setup_step_completed` | Si passa oltre un passo | `step`: `welcome` \| `real_name` \| `birth_year` \| `username` \| `permissions` \| `photo` (la foto conta anche se saltata: chi la imposta lo dice `avatar_updated`) | `Features/Onboarding/ProfileSetupFlow.swift` : `advance()`, `saveRealName()`, `saveName()` |
 | `profile_setup_completed` | Fine del setup ("Entra in CarSpot") | — | `ProfileSetupFlow.swift` : `finish()` |
 | `permission_answered` | L'utente risponde al prompt di sistema (una volta per permesso) | `permission`: `camera` \| `location`; `granted`: bool | `Features/Onboarding/ProfileSetupPermissionsStep.swift` : `requestCamera()`; `Services/Camera/CameraController.swift` : `prepare()`; `Services/Location/LocationManager.swift` : `locationManagerDidChangeAuthorization` |
 | `real_name_updated` | Nome/cognome salvati | `origin`: `setup` \| `settings` | `ProfileSetupFlow.swift` : `saveRealName()`; `SettingsView.swift` : `PersonNameEditor.save()` |
@@ -157,6 +157,36 @@ solo la marca. Stesse catture, con i modelli, in `recognition_feedback` (sotto).
 **Non implementato: `streak_updated`.** Nel codice non c'è nessuna logica che aggiorni la
 serie (`PlayerProfile.streak` resta 1; `lastActiveDay` non viene mai letto). Quando verrà
 scritta, aggiungere l'evento `streak_updated {days}` dove cambia.
+
+### Impostazioni, mappa, missioni, errori
+
+| Evento | Quando parte | Proprietà | File : funzione |
+|---|---|---|---|
+| `setting_changed` | Cambio di un'impostazione | `setting`: `appearance` \| `accent` \| `community_sharing` \| `birth_year`; `value`: valore enumerato (`dark`, `rosa`, `custom`, `on`/`off`, `set`/`cleared` — mai l'anno né il colore); `origin`: `settings` \| `map` | `Features/Profile/SettingsView.swift`; `Features/Map/CommunityMapView.swift` : `setSharing` |
+| `map_mode_changed` | Tab Mappa: I miei spot ↔ Community | `mode`: `mine` \| `community` | `Features/Map/TerritoryView.swift` |
+| `map_rarity_filtered` | Filtro rarità della mappa | `rarity`: `all` o valore di `Rarity`; `mode` | `TerritoryView.swift` |
+| `mission_period_changed` | Cambio periodo missioni | `period`: `day` \| `week` \| `month` \| `community` | `Features/Today/MissionPeriodPicker.swift` |
+| `error_shown` | Errore mostrato all'utente | `kind`: `AppError.caseName` (mai il testo) | `Services/Errors/AppError.swift` : `countedAsShown()` |
+
+### Limiti di cattura e Pro
+
+| Evento | Quando parte | Proprietà | File : funzione |
+|---|---|---|---|
+| `capture_limit_reached` | Compare il pannello "Catture finite" sulla fotocamera | `period`: `day` \| `week`; `is_pro`: bool | `Features/Capture/CaptureQuotaGauge.swift` : `CaptureLimitPanel` |
+| `paywall_shown` | Si apre il paywall nativo | `source`: `launch` \| `capture_limit` \| `capture_gauge` \| `settings` | `Services/Pro/StorePro.swift` : `presentPaywall` |
+| `paywall_closed` | Il paywall si chiude | `source`; `purchased`: bool | `Features/Pro/ProPaywallView.swift` |
+| `purchase_result` | Fine di un acquisto o ripristino | `product`: id prodotto o `restore`; `result`: `purchased` \| `cancelled` \| `pending` \| `failed` \| `restored` | `StorePro.swift` : `purchase`, `restore` |
+
+### Annunci (AdMob)
+
+Mai età, anno di nascita, posizione o identificativi pubblicitari nelle proprietà.
+
+| Evento | Quando parte | Proprietà | File : funzione |
+|---|---|---|---|
+| `ads_consent_resolved` | Fine di consenso Google (UMP) e richiesta di tracciamento Apple, una volta per avvio | `can_request_ads`: bool; `tracking`: `authorized` \| `denied` \| `restricted` \| `not_asked` (minori ed età sconosciuta: mai chiesto) | `Services/Ads/GoogleAdsService.swift` : `start()` |
+| `ad_shown` | Annuncio a schermo intero mostrato | `format`: `interstitial` (ogni 2 scatti, `AdPolicy`) \| `rewarded` | `GoogleAdsService.swift` : `shotTaken()`, `watchForAdFreePass()` |
+| `ad_unavailable` | Annuncio dovuto ma non caricato (resta dovuto allo scatto dopo) | `format`: `interstitial` | `GoogleAdsService.swift` : `shotTaken()` |
+| `ad_free_pass_result` | Video con premio chiuso | `earned`: bool (true = 2 scatti senza annunci) | `GoogleAdsService.swift` : `watchForAdFreePass()` |
 
 ## Supabase: `recognition_feedback` (migration 0014)
 

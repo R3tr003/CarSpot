@@ -49,6 +49,19 @@ extension AnalyticsEvent {
         case .realNameUpdated: "real_name_updated"
         case .avatarUpdated: "avatar_updated"
         case .analyticsDisabled: "analytics_disabled"
+        case .settingChanged: "setting_changed"
+        case .mapModeChanged: "map_mode_changed"
+        case .mapRarityFiltered: "map_rarity_filtered"
+        case .missionPeriodChanged: "mission_period_changed"
+        case .errorShown: "error_shown"
+        case .captureLimitReached: "capture_limit_reached"
+        case .paywallShown: "paywall_shown"
+        case .paywallClosed: "paywall_closed"
+        case .purchaseResult: "purchase_result"
+        case .adShown: "ad_shown"
+        case .adUnavailable: "ad_unavailable"
+        case .adFreePassResult: "ad_free_pass_result"
+        case .adsConsentResolved: "ads_consent_resolved"
         }
     }
 
@@ -117,6 +130,20 @@ extension AnalyticsEvent {
         case .levelUp(let level): ["level": .int(level)]
         case .realNameUpdated(let origin): ["origin": .string(origin)]
         case .avatarUpdated(let action): ["action": .string(action)]
+        case .settingChanged(let setting, let value, let origin):
+            ["setting": .string(setting), "value": .string(value), "origin": .string(origin)]
+        case .mapModeChanged(let mode): ["mode": .string(mode)]
+        case .mapRarityFiltered(let rarity, let mode): ["rarity": .string(rarity), "mode": .string(mode)]
+        case .missionPeriodChanged(let period): ["period": .string(period)]
+        case .errorShown(let kind): ["kind": .string(kind)]
+        case .captureLimitReached(let period, let isPro): ["period": .string(period), "is_pro": .bool(isPro)]
+        case .paywallShown(let source): ["source": .string(source)]
+        case .paywallClosed(let source, let purchased): ["source": .string(source), "purchased": .bool(purchased)]
+        case .purchaseResult(let product, let result): ["product": .string(product), "result": .string(result)]
+        case .adShown(let format), .adUnavailable(let format): ["format": .string(format)]
+        case .adFreePassResult(let earned): ["earned": .bool(earned)]
+        case .adsConsentResolved(let canRequest, let tracking):
+            ["can_request_ads": .bool(canRequest), "tracking": .string(tracking)]
         }
     }
 }
