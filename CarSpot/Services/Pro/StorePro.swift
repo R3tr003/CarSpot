@@ -99,9 +99,11 @@ final class StorePro: ProService {
             launchPaywallShown = true
         }
         let close: () -> Void = { [weak self] in self?.paywall?.dismiss(animated: true) }
-        let content = ProPaywallView(source: source, store: self, onClose: close)
+        let content = ProPaywallView(source: source, store: self, hero: .next(), onClose: close)
         let host = UIHostingController(rootView: content.tint(CSColor.accent))
-        host.modalPresentationStyle = .pageSheet
+        // A tutto schermo: sopra c'è un fondo pieno. `overFullScreen` lascia il guscio nella
+        // gerarchia, così sotto non ripartono i suoi `.task`.
+        host.modalPresentationStyle = .overFullScreen
         host.overrideUserInterfaceStyle = top.traitCollection.userInterfaceStyle
         paywall = host
         top.present(host, animated: true)

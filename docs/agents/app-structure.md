@@ -17,8 +17,9 @@ dopo OAuth (`finish`: senza, la registrazione resta `missing_requirements`, ness
 sessione). Il telefono funziona solo con l'email non obbligatoria nel dashboard. Impostazioni
 dell'istanza: `GET https://<frontend-api>/v1/environment?_is_native=true` (`user_settings`).
 `ProfileSetupFlow` (solo la prima volta, dopo il login): nome da spotter univoco
-(`^[a-z0-9_.]{3,20}$`, controllo disponibilità) → permessi fotocamera/posizione spiegati →
-"Pronto" (scrive `onboarded_at`). Offline o senza Supabase non blocca mai l'accesso.
+(`^[a-z0-9_.]{3,20}$`, controllo disponibilità) → fotocamera → posizione → Community (solo 14+) →
+statistiche (se mai chieste) → foto → "Pronto" (scrive `onboarded_at`). Con l'account già pronto
+`RootGate` mostra solo le domande senza risposta su questo telefono (`SetupPending`). Offline o senza Supabase non blocca mai l'accesso.
 
 **Servizi esterni dietro protocollo** (`CarSpot/Services/AppServices.swift`):
 - `AppServices.auth: AuthService` → `ClerkAuthService` (ClerkKit) se `Secrets.clerkPublishableKey`

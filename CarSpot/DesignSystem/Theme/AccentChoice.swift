@@ -1,20 +1,25 @@
 import SwiftUI
 import Observation
 
-/// Accento scelto in Impostazioni: quattro preset più un colore libero (`AccentStore.customHex`,
+/// Accento scelto in Impostazioni: quattro preset (default Ciano, il colore dell'icona) più un colore libero (`AccentStore.customHex`,
 /// qualsiasi tinta: decisione utente 2026-11-12). Ognuno ≥ 4,5:1 come testo sulle superfici
 /// e sotto l'etichetta del pulsante, in chiaro e in scuro: il colore libero viene schiarito o
 /// scurito da `readable(_:)` finché ci arriva.
 enum AccentChoice: String, CaseIterable, Identifiable {
-    case rosa, lime, acqua, grafite
+    case ciano, rosa, lime, acqua, grafite
 
     /// Chiave in `UserDefaults`.
     static let storageKey = "accent"
+
+    /// Preset offerti in Impostazioni. Acqua (troppo vicino a Ciano) non si offre più, ma resta
+    /// valido per chi l'aveva già scelto (decisione utente 2026-12-19).
+    static let allCases: [AccentChoice] = [.ciano, .rosa, .lime, .grafite]
 
     var id: Self { self }
 
     var title: LocalizedStringKey {
         switch self {
+        case .ciano: "Ciano"
         case .rosa: "Rosa"
         case .lime: "Lime"
         case .acqua: "Acqua"
@@ -25,6 +30,8 @@ enum AccentChoice: String, CaseIterable, Identifiable {
     /// Tinte del preset (chiaro, scuro).
     nonisolated var hexes: (light: UInt32, dark: UInt32) {
         switch self {
+        // Ciano dell'icona (`AppIcon.icon`, #12C3E8) in scuro; in chiaro `readable` lo scurisce.
+        case .ciano: (0x0A6B80, 0x12C3E8)
         case .rosa: (0xB8125A, 0xFF84AE)
         case .lime: (0x456B00, 0xD4FF3A)
         case .acqua: (0x006A66, 0x3DD8D0)
@@ -33,7 +40,7 @@ enum AccentChoice: String, CaseIterable, Identifiable {
     }
 
     /// Colori dinamici precalcolati (chiaro, scuro): uno solo per scelta, non uno per lettura.
-    private static let colors: [AccentChoice: Color] = Dictionary(uniqueKeysWithValues: allCases.map { choice in
+    private static let colors: [AccentChoice: Color] = Dictionary(uniqueKeysWithValues: (allCases + [.acqua]).map { choice in
         (choice, CSColor.adaptive(light: choice.hexes.light, dark: choice.hexes.dark))
     })
 
@@ -127,7 +134,7 @@ final class AccentStore {
 
     private init() {
         choice = UserDefaults.standard.string(forKey: AccentChoice.storageKey)
-            .flatMap(AccentChoice.init(rawValue:)) ?? .rosa
+            .flatMap(AccentChoice.init(rawValue:)) ?? .ciano
         if let saved = UserDefaults.standard.object(forKey: Self.customKey) as? Int {
             customHex = UInt32(truncatingIfNeeded: saved) & 0xFFFFFF
             customColor = customHex.map(Self.makeColor)

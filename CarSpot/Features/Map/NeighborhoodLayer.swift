@@ -3,64 +3,18 @@ import UIKit
 
 /// Confini dei quartieri in vista, in un solo overlay sotto le celle del territorio.
 /// Tutti liberi per ora: grigio chiaro (ADR 0003). Il colore di chi li conquista arriverà
-/// con la conquista.
+/// con la conquista. Niente nomi nostri: li scrive già la mappa di Apple (decisione utente
+/// 2026-12-19); MapKit invece non dà i confini, che servono alla conquista.
 final class NeighborhoodsOverlay: MKMultiPolygon {}
-
-/// Nome di un quartiere: solo testo, non si tocca e non si raggruppa.
-final class NeighborhoodLabel: NSObject, MKAnnotation {
-    let coordinate: CLLocationCoordinate2D
-    let title: String?
-
-    init(_ neighborhood: Neighborhood) {
-        coordinate = CLLocationCoordinate2D(latitude: neighborhood.labelLat, longitude: neighborhood.labelLon)
-        title = neighborhood.name
-    }
-}
-
-final class NeighborhoodLabelView: MKAnnotationView {
-    static let reuseID = "neighborhood"
-    private let label = UILabel()
-
-    override init(annotation: MKAnnotation?, reuseIdentifier: String?) {
-        super.init(annotation: annotation, reuseIdentifier: reuseIdentifier)
-        // I tocchi passano alla mappa; i segnaposto hanno sempre la precedenza.
-        isEnabled = false
-        isUserInteractionEnabled = false
-        displayPriority = .defaultLow
-        zPriority = .min
-        collisionMode = .rectangle
-        label.font = .preferredFont(forTextStyle: .caption1)
-        label.adjustsFontForContentSizeCategory = true
-        label.textColor = UIColor(CSColor.inkSecondary)
-        label.numberOfLines = 2
-        label.textAlignment = .center
-        addSubview(label)
-    }
-
-    required init?(coder: NSCoder) { fatalError("init(coder:) non supportato") }
-
-    override func prepareForDisplay() {
-        super.prepareForDisplay()
-        label.text = annotation?.title ?? nil
-        let size = label.sizeThatFits(CGSize(width: 110, height: CGFloat.greatestFiniteMagnitude))
-        bounds = CGRect(origin: .zero, size: size)
-        label.frame = bounds
-    }
-}
 
 /// Carica e disegna i quartieri del riquadro visibile sulla mappa condivisa.
 @MainActor
 final class NeighborhoodLayer {
-    /// Nomi solo da vicino, altrimenti coprono la mappa.
-    private static let labelSide = 0.06
-
     /// `nil` per ospiti e senza backend: nessun quartiere.
     var service: (any NeighborhoodService)?
 
     private var loaded: MapBox?
     private var overlay: NeighborhoodsOverlay?
-    private var labels: [NeighborhoodLabel] = []
-    private var labelsShown = false
     private var loading: Task<Void, Never>?
 
     /// Da chiamare a ogni cambio di regione della mappa.
@@ -71,7 +25,6 @@ final class NeighborhoodLayer {
             clear(mapView)
             return
         }
-        showLabels(visible.side <= Self.labelSide, on: mapView)
         guard let service, visible.needsLoad(loaded: loaded) else { return }
         loading?.cancel()
         loading = Task { [weak self, weak mapView] in
@@ -102,7 +55,6 @@ final class NeighborhoodLayer {
     private func show(_ found: [Neighborhood], box: MapBox, on mapView: MKMapView) {
         clear(mapView)
         loaded = box
-        labels = found.map(NeighborhoodLabel.init)
         let shapes = found.flatMap(\.shapes)
         if !shapes.isEmpty {
             let new = NeighborhoodsOverlay(shapes)
@@ -110,20 +62,11 @@ final class NeighborhoodLayer {
             // In fondo: il territorio e le zone calde restano sopra.
             mapView.insertOverlay(new, at: 0, level: .aboveRoads)
         }
-        showLabels(MapBox(mapView.region).side <= Self.labelSide, on: mapView)
-    }
-
-    private func showLabels(_ on: Bool, on mapView: MKMapView) {
-        guard on != labelsShown else { return }
-        labelsShown = on
-        if on { mapView.addAnnotations(labels) } else { mapView.removeAnnotations(labels) }
     }
 
     private func clear(_ mapView: MKMapView) {
-        showLabels(false, on: mapView)
         if let overlay { mapView.removeOverlay(overlay) }
         overlay = nil
-        labels = []
         loaded = nil
     }
 }

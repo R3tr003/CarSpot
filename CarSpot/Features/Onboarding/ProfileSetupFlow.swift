@@ -1,41 +1,56 @@
 import SwiftUI
 import SwiftData
+import AVFoundation
 
-/// Primo setup del profilo, mostrato una sola volta dopo il primo accesso:
-/// benvenuto → nome e cognome → anno di nascita → nome da spotter → permessi → foto → pronto. Non si salta; solo il passo permessi è
-/// facoltativo al suo interno. `RootGate` lo mostra finché `account.needsSetup == true`.
+/// Configurazione iniziale. Primo setup dell'account (`full`): benvenuto → nome e cognome → anno di
+/// nascita → nome da spotter → fotocamera → posizione → Community → statistiche → foto → pronto.
+/// Con l'account già pronto solo le domande senza risposta su questo telefono. Non si salta;
+/// rifiutare un permesso o un consenso non blocca. Ordine dei passi in `SetupStep.sequence`.
 struct ProfileSetupFlow: View {
     let account: ProfileAccount
+    private let full: Bool
+    private let onFinished: () -> Void
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.modelContext) private var context
-    @State private var step = 0
+    @State private var step: SetupStep
+    /// Fotografate all'inizio: rispondere non toglie pagine da sotto.
+    @State private var pending: SetupPending
     @State private var checker: UsernameChecker
     @State private var location = LocationManager()
+    /// Prompt posizione già richiesto: un secondo tocco va avanti comunque.
+    @State private var askedLocation = false
     @State private var working = false
     @State private var errorMessage: String?
     @State private var firstName: String
     @State private var lastName: String
     @AppStorage(AgeGate.birthYearKey(for: AppServices.auth.state.userId)) private var storedBirthYear = 0
-    @State private var birthYear = AgeGate.storedBirthYear > 0 ? AgeGate.storedBirthYear : ProfileSetupBirthYearStep.defaultYear()
+    @State private var birthYear = AgeGate.storedBirthYear
     @FocusState private var nameFocused: Bool
     @FocusState private var realNameFocus: RealNameField?
 
-    // 0 benvenuto · 1 nome e cognome · 2 anno di nascita · 3 nome da spotter · 4 permessi · 5 foto · 6 pronto
-    private let stepCount = 7
+    private var steps: [SetupStep] {
+        SetupStep.sequence(full: full, pending: pending,
+                           canJoinCommunity: AgeGate.canJoinCommunity(birthYear: storedBirthYear))
+    }
+    private var index: Int { steps.firstIndex(of: step) ?? 0 }
 
-    init(account: ProfileAccount) {
+    init(account: ProfileAccount, full: Bool = true, onFinished: @escaping () -> Void = {}) {
         self.account = account
+        self.full = full
+        self.onFinished = onFinished
+        let pending = SetupPending.current(userId: AppServices.auth.state.userId)
+        _pending = State(initialValue: pending)
+        _step = State(initialValue: SetupStep.sequence(
+            full: full, pending: pending,
+            canJoinCommunity: AgeGate.canJoinCommunity(birthYear: AgeGate.storedBirthYear)
+        ).first ?? .done)
         // Con Google nome e cognome arrivano già da Clerk: precompilati.
         let known = AppServices.auth.personName
         _firstName = State(initialValue: known?.first ?? "")
         _lastName = State(initialValue: known?.last ?? "")
         _checker = State(initialValue: UsernameChecker(current: account.username))
     }
-
-    /// Nomi stabili dei passi per le statistiche, nello stesso ordine di `step`.
-    private static let stepNames = ["welcome", "real_name", "birth_year", "username", "permissions", "photo", "done"]
-
 
     var body: some View {
         ZStack {
@@ -50,15 +65,19 @@ struct ProfileSetupFlow: View {
             }
         }
         .onChange(of: step, initial: true) { _, new in
-            guard Self.stepNames.indices.contains(new) else { return }
-            AppServices.errors.metric(count: "setup.step", attributes: ["step": .string(Self.stepNames[new])])
+            AppServices.errors.metric(count: "setup.step", attributes: ["step": .string(new.rawValue)])
+        }
+        // Posizione: si avanza quando arriva la risposta al prompt, qualunque sia.
+        .onChange(of: location.status) { _, status in
+            guard step == .location, askedLocation, status != .notDetermined else { return }
+            next()
         }
         // Ai passi con campi la tastiera si apre a transizione finita.
         .task(id: step) {
-            guard step == 1 || step == 3 else { return }
+            guard step == .realName || step == .username else { return }
             try? await Task.sleep(for: .milliseconds(350))
             guard !Task.isCancelled else { return }
-            if step == 3 {
+            if step == .username {
                 nameFocused = true
             } else if firstName.isEmpty {
                 realNameFocus = .first
@@ -70,12 +89,12 @@ struct ProfileSetupFlow: View {
 
     // MARK: - Struttura
 
-    /// Freccia indietro (dal nome in poi) e avanzamento a 6 segmenti; sul benvenuto
-    /// restano come spazio vuoto.
+    /// Freccia indietro (dalla seconda pagina) e avanzamento a segmenti; sulla prima
+    /// la freccia resta come spazio vuoto.
     private var backBar: some View {
         HStack {
             Button {
-                go(to: step - 1)
+                go(to: steps[max(index - 1, 0)])
             } label: {
                 Image(systemName: "chevron.left")
                     .font(CSFont.title(17))
@@ -86,9 +105,9 @@ struct ProfileSetupFlow: View {
             }
             .buttonStyle(CSPressStyle())
             .accessibilityLabel("Indietro")
-            .opacity(step == 0 ? 0 : 1)
-            .disabled(step == 0 || working)
-            .accessibilityHidden(step == 0)
+            .opacity(index == 0 ? 0 : 1)
+            .disabled(index == 0 || working)
+            .accessibilityHidden(index == 0)
             Spacer()
             progressIndicator
             Spacer()
@@ -99,34 +118,37 @@ struct ProfileSetupFlow: View {
         .padding(.top, CSSpace.sm)
     }
 
-    /// Sei segmenti: accent per i passi fatti e quello attuale (passi 1-6; il benvenuto è a zero).
+    /// Un segmento per passo: accent per quelli fatti e per l'attuale (il benvenuto è a zero).
     private var progressIndicator: some View {
-        HStack(spacing: CSSpace.xs) {
-            ForEach(1...6, id: \.self) { index in
+        let total = full ? steps.count - 1 : steps.count
+        let current = full ? index : index + 1
+        return HStack(spacing: CSSpace.xs) {
+            ForEach(0..<total, id: \.self) { segment in
                 Capsule()
-                    .fill(index <= step ? CSColor.accent : CSColor.hairline)
-                    .frame(width: CSSpace.lg, height: CSSpace.xxs)
+                    .fill(segment < current ? CSColor.accent : CSColor.hairline)
+                    .frame(maxWidth: CSSpace.lg)
+                    .frame(height: CSSpace.xxs)
             }
         }
         .animation(reduceMotion ? nil : .smooth(duration: 0.35), value: step)
-        .opacity(step == 0 ? 0 : 1)
+        .opacity(current == 0 ? 0 : 1)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("Passo \(max(step, 1)) di 6")
-        .accessibilityHidden(step == 0)
+        .accessibilityLabel("Passo \(max(current, 1)) di \(total)")
+        .accessibilityHidden(current == 0)
     }
 
-    /// Le sette pagine affiancate: scorrono in orizzontale con una molla senza rimbalzo
+    /// Le pagine affiancate: scorrono in orizzontale con una molla senza rimbalzo
     /// (o dissolvenza incrociata con "Riduci movimento").
     private var pager: some View {
         GeometryReader { geo in
             ZStack {
-                ForEach(0..<stepCount, id: \.self) { index in
-                    page(index)
+                ForEach(Array(steps.enumerated()), id: \.element) { offset, item in
+                    page(item)
                         .frame(width: geo.size.width, height: geo.size.height)
-                        .offset(x: reduceMotion ? 0 : CGFloat(index - step) * geo.size.width)
-                        .opacity(reduceMotion && index != step ? 0 : 1)
-                        .allowsHitTesting(index == step)
-                        .accessibilityHidden(index != step)
+                        .offset(x: reduceMotion ? 0 : CGFloat(offset - index) * geo.size.width)
+                        .opacity(reduceMotion && item != step ? 0 : 1)
+                        .allowsHitTesting(item == step)
+                        .accessibilityHidden(item != step)
                 }
             }
             .frame(width: geo.size.width, height: geo.size.height)
@@ -135,52 +157,62 @@ struct ProfileSetupFlow: View {
     }
 
     @ViewBuilder
-    private func page(_ index: Int) -> some View {
-        switch index {
-        case 0:
+    private func page(_ item: SetupStep) -> some View {
+        switch item {
+        case .welcome:
             ProfileSetupWelcomeStep()
-        case 1:
+        case .realName:
             ProfileSetupRealNameStep(
                 first: $firstName,
                 last: $lastName,
                 focused: $realNameFocus,
-                errorMessage: step == 1 ? errorMessage : nil,
+                errorMessage: step == .realName ? errorMessage : nil,
                 onSubmit: { if canAdvance && !working { advance() } }
             )
-        case 2:
+        case .birthYear:
             ProfileSetupBirthYearStep(year: $birthYear)
-        case 3:
+        case .username:
             ProfileSetupNameStep(
                 account: account,
                 checker: checker,
                 focused: $nameFocused,
-                errorMessage: step == 3 ? errorMessage : nil,
+                errorMessage: step == .username ? errorMessage : nil,
                 onSubmit: { if canAdvance && !working { advance() } }
             )
-        case 4:
-            ProfileSetupPermissionsStep(location: location)
-        case 5:
-            ProfileSetupPhotoStep(account: account, errorMessage: step == 5 ? errorMessage : nil)
-        default:
+        case .camera, .location, .community, .statistics:
+            ProfileSetupPermissionsStep(step: item)
+        case .photo:
+            ProfileSetupPhotoStep(account: account, errorMessage: step == .photo ? errorMessage : nil)
+        case .done:
             ProfileSetupReadyStep(username: checker.text, avatar: account.avatar,
-                                  errorMessage: step == 6 ? errorMessage : nil)
+                                  errorMessage: step == .done ? errorMessage : nil)
         }
     }
 
     private var bottomBar: some View {
         VStack(spacing: CSSpace.xs) {
-            // Durante il lavoro lo spinner prende il posto del titolo.
-            PrimaryButton(
-                title: working ? "" : ctaTitle,
-                icon: working ? nil : ctaIcon
-            ) {
-                advance()
+            // Consensi: due scelte di pari peso, niente preselezioni.
+            switch step {
+            case .community:
+                GhostButton(title: "Sì, condividi") { answerCommunity(true) }
+                GhostButton(title: "No, non condividere") { answerCommunity(false) }
+            case .statistics:
+                GhostButton(title: "Consenti statistiche anonime") { answerStatistics(.granted) }
+                GhostButton(title: "Non consentire") { answerStatistics(.denied) }
+            default:
+                // Durante il lavoro lo spinner prende il posto del titolo.
+                PrimaryButton(
+                    title: working ? "" : ctaTitle,
+                    icon: working ? nil : ctaIcon
+                ) {
+                    advance()
+                }
+                .disabled(!canAdvance || working)
+                .opacity(canAdvance && !working ? 1 : 0.4)
+                .overlay { if working { ProgressView().tint(CSColor.inkInverse) } }
+                .accessibilityLabel(ctaTitle)
+                .accessibilityValue(workingSpoken)
             }
-            .disabled(!canAdvance || working)
-            .opacity(canAdvance && !working ? 1 : 0.4)
-            .overlay { if working { ProgressView().tint(CSColor.inkInverse) } }
-            .accessibilityLabel(ctaTitle)
-            .accessibilityValue(workingSpoken)
 
             // Errore di rete: l'utente non resta mai bloccato.
             if errorMessage != nil && !working {
@@ -203,27 +235,39 @@ struct ProfileSetupFlow: View {
 
     private var ctaTitle: LocalizedStringKey {
         switch step {
-        case 0: "Iniziamo"
-        case 5: account.avatar != nil ? "Continua" : "Salta per ora"
-        case stepCount - 1: "Entra in CarSpot"
+        case .welcome: "Iniziamo"
+        case .photo: account.avatar != nil ? "Continua" : "Salta per ora"
+        case .done: "Entra in CarSpot"
         default: "Continua"
         }
     }
     private var workingSpoken: LocalizedStringKey { working ? "In corso" : "" }
-    private var ctaIcon: String { step == stepCount - 1 ? "flag.checkered" : "arrow.right" }
+    private var ctaIcon: String { step == .done ? "flag.checkered" : "arrow.right" }
     private var canAdvance: Bool {
         switch step {
-        case 1: ProfileSetupRealNameStep.isValid(first: firstName, last: lastName)
-        case 3: checker.canContinue
-        case 5: !account.isAvatarBusy
+        case .realName: ProfileSetupRealNameStep.isValid(first: firstName, last: lastName)
+        case .birthYear: birthYear > 0
+        case .username: checker.canContinue
+        case .photo: !account.isAvatarBusy
         default: true
         }
     }
 
     // MARK: - Azioni
 
-    private func go(to target: Int) {
-        guard (0..<stepCount).contains(target) else { return }
+    /// Passo successivo; dopo l'ultima domanda si esce.
+    private func next() {
+        let all = steps
+        guard let current = all.firstIndex(of: step), current + 1 < all.count else {
+            onFinished()
+            return
+        }
+        let target = all[current + 1]
+        if full, step == .camera || step == .location, target != .location { completed(.permissions) }
+        go(to: target)
+    }
+
+    private func go(to target: SetupStep) {
         nameFocused = false
         realNameFocus = nil
         errorMessage = nil
@@ -235,14 +279,57 @@ struct ProfileSetupFlow: View {
     private func advance() {
         errorMessage = nil
         switch step {
-        case 0: completed(.welcome); go(to: 1)
-        case 1: saveRealName()
-        case 2: storedBirthYear = birthYear; completed(.birthYear); go(to: 3)
-        case 3: saveName()
-        case 4: completed(.permissions); go(to: 5)
-        case 5: completed(.photo); go(to: 6)
-        default: finish()
+        case .welcome: completed(.welcome); next()
+        case .realName: saveRealName()
+        case .birthYear:
+            storedBirthYear = birthYear
+            // Anno corretto sotto i 14 dopo un "Sì": la condivisione si spegne.
+            let userId = AppServices.auth.state.userId
+            if !AgeGate.canJoinCommunity(birthYear: birthYear), CommunitySharing.isEnabled(userId: userId) {
+                CommunitySharing.setEnabled(false, userId: userId)
+            }
+            if full { completed(.birthYear) }
+            next()
+        case .username: saveName()
+        case .camera: askCamera()
+        case .location: askLocation()
+        case .community, .statistics: break // rispondono i due pulsanti
+        case .photo: completed(.photo); next()
+        case .done: finish()
         }
+    }
+
+    private func askCamera() {
+        guard AVCaptureDevice.authorizationStatus(for: .video) == .notDetermined else { return next() }
+        working = true
+        Task {
+            let granted = await AVCaptureDevice.requestAccess(for: .video)
+            AppServices.analytics.track(.permissionAnswered(permission: .camera, granted: granted))
+            working = false
+            next()
+        }
+    }
+
+    private func askLocation() {
+        guard location.status == .notDetermined, !askedLocation else { return next() }
+        askedLocation = true
+        location.request()
+    }
+
+    private func answerCommunity(_ share: Bool) {
+        CommunitySharing.answer(share, userId: AppServices.auth.state.userId)
+        AppServices.analytics.track(.settingChanged(setting: "community_sharing", value: share ? "on" : "off", origin: "setup"))
+        next()
+    }
+
+    private func answerStatistics(_ consent: AnalyticsConsent) {
+        // Dopo la transizione: col consenso partono Sentry e Firebase, sincroni sul main thread.
+        Task {
+            try? await Task.sleep(for: .milliseconds(500))
+            AppServices.analytics.setConsent(consent)
+            if consent == .granted { AppServices.analytics.track(.consentGiven(granted: true, origin: "setup")) }
+        }
+        next()
     }
 
     /// Passo del setup finito (per il funnel). Il passo foto conta anche se saltato:
@@ -259,7 +346,7 @@ struct ProfileSetupFlow: View {
         let last = lastName.trimmingCharacters(in: .whitespacesAndNewlines)
         if AppServices.auth.personName == PersonName(first: first, last: last) {
             completed(.realName)
-            go(to: 2)
+            next()
             return
         }
         working = true
@@ -271,7 +358,7 @@ struct ProfileSetupFlow: View {
                 AppServices.analytics.track(.realNameUpdated(origin: "setup"))
                 AnalyticsProfileSync.refresh(in: context)
                 completed(.realName)
-                go(to: 2)
+                next()
             } catch {
                 errorMessage = AppError.shown(for: error, fallback: .saveRealNameFailed)
             }
@@ -282,7 +369,7 @@ struct ProfileSetupFlow: View {
         guard checker.canContinue else { return }
         if checker.status == .unchanged {
             completed(.username)
-            go(to: 4)
+            next()
             return
         }
         let value = checker.text
@@ -294,7 +381,7 @@ struct ProfileSetupFlow: View {
                 AppServices.errors.metric(count: "profile.edit", attributes: ["field": "username", "origin": "setup"])
                 checker.markSaved()
                 completed(.username)
-                go(to: 4)
+                next()
             } catch ProfileAccountError.usernameTaken {
                 checker.markTaken()
             } catch {
@@ -304,6 +391,7 @@ struct ProfileSetupFlow: View {
     }
 
     private func finish() {
+        guard full else { return onFinished() }
         working = true
         Task {
             defer { working = false }
@@ -311,6 +399,7 @@ struct ProfileSetupFlow: View {
                 try await account.completeOnboarding()
                 AppServices.analytics.track(.profileSetupCompleted)
                 // RootGate vede `needsSetup == false` e passa all'app.
+                onFinished()
             } catch {
                 errorMessage = AppError.shown(for: error, fallback: .completeSetupFailed)
             }
@@ -371,7 +460,7 @@ struct ProfileSetupPage<Content: View>: View {
     }
 }
 
-// MARK: - Passo 6 · Pronto
+// MARK: - Pronto
 
 private struct ProfileSetupReadyStep: View {
     var username: String

@@ -145,6 +145,8 @@ struct CommunityMapView: View {
     }
 
     private func setSharing(_ on: Bool) {
+        // Accendere solo dai 14 anni (ADR 0003); spegnere sempre.
+        guard !on || AgeGate.canJoinCommunity(birthYear: AgeGate.storedBirthYear) else { return }
         if let sync { Task { await sync.setCommunitySharing(on) } } else { CommunitySharing.setEnabled(on, userId: AppServices.auth.state.userId) }
         sharing = on
         AppServices.analytics.track(.settingChanged(setting: "community_sharing", value: on ? "on" : "off", origin: "map"))
@@ -163,7 +165,12 @@ struct CommunityMapView: View {
                         .font(CSFont.body(15)).foregroundStyle(CSColor.inkSecondary)
                         .fixedSize(horizontal: false, vertical: true)
                 }
-                PrimaryButton(title: "Attiva la condivisione", icon: "person.2.fill") { setSharing(true) }
+                if AgeGate.canJoinCommunity(birthYear: AgeGate.storedBirthYear) {
+                    PrimaryButton(title: "Attiva la condivisione", icon: "person.2.fill") { setSharing(true) }
+                } else {
+                    Text("La Community è dai 14 anni in su.")
+                        .font(CSFont.caption(13)).foregroundStyle(CSColor.inkSecondary)
+                }
             }
         }
     }

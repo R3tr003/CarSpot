@@ -1,21 +1,25 @@
 import SwiftUI
 import RevenueCat
 
-/// Paywall nativo di CarSpot Pro: confronto Gratis/Pro, piani e acquisto. È l'unico paywall
-/// dell'app; prezzi e prova gratuita arrivano da RevenueCat. Solo vantaggi veri, niente promesse.
+/// Paywall nativo di CarSpot Pro, a tutto schermo: in alto le carte (tre varianti a rotazione,
+/// `ProHero`), poi i vantaggi, i piani e l'acquisto. È l'unico paywall dell'app; prezzi e prova
+/// gratuita arrivano da RevenueCat. Solo vantaggi veri, niente promesse.
 struct ProPaywallView: View {
     let source: String
     let store: StorePro
+    let hero: ProHero
     let onClose: () -> Void
 
     @Environment(\.dynamicTypeSize) private var typeSize
-    @ScaledMetric(relativeTo: .title2) private var columnWidth: CGFloat = 76
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @ScaledMetric(relativeTo: .body) private var iconSize: CGFloat = 32
     @State private var plans: [ProPlan] = []
     @State private var selectedID: String?
     @State private var loading = true
     @State private var busy = false
     @State private var purchased = false
     @State private var message: Message?
+    @State private var appeared = false
 
     private struct Message {
         let text: LocalizedStringKey
@@ -31,23 +35,26 @@ struct ProPaywallView: View {
     }
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: CSSpace.lg) {
-                header
-                comparison
-                // Con i caratteri molto grandi i piani scorrono: fissi in basso coprirebbero tutto.
-                if typeSize.isAccessibilitySize { planPicker }
+        // Tutto in una schermata, le carte prendono lo spazio che resta. Lo scroll è solo il
+        // ripiego per caratteri grandi o iPhone piccoli.
+        VStack(spacing: 0) {
+            // Fuori dallo scroll: la X resta sempre visibile.
+            header
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.horizontal, CSSpace.lg)
+                .padding(.top, CSSpace.xs)
+            ViewThatFits(in: .vertical) {
+                page(heroHeight: nil)
+                ScrollView { page(heroHeight: 220) }
+                    .scrollBounceBehavior(.basedOnSize)
             }
-            .padding(.horizontal, CSSpace.lg)
-            .padding(.top, CSSpace.md + CSSize.minTap + CSSpace.md)
-            .padding(.bottom, CSSpace.lg)
         }
-        .scrollBounceBehavior(.basedOnSize)
         .safeAreaInset(edge: .bottom, spacing: 0) { footer }
         .background(CSColor.base.ignoresSafeArea())
-        .overlay(alignment: .topLeading) { closeButton }
-        .interactiveDismissDisabled(busy)
-        .task { await load() }
+        .task {
+            appeared = true
+            await load()
+        }
         // Acquisto in attesa approvato mentre il paywall è ancora aperto.
         .onChange(of: store.isPro) { _, isPro in
             guard isPro, !busy else { return }
@@ -61,6 +68,25 @@ struct ProPaywallView: View {
 
     // MARK: - Blocchi
 
+    /// `heroHeight` nil = carte elastiche tra 190 e 300 pt (pagina fissa).
+    private func page(heroHeight: CGFloat?) -> some View {
+        VStack(alignment: .leading, spacing: CSSpace.md) {
+            // Con i caratteri molto grandi le carte lasciano posto al testo.
+            if !typeSize.isAccessibilitySize {
+                ProHeroView(hero: hero)
+                    .frame(minHeight: heroHeight ?? 190, maxHeight: heroHeight ?? 300)
+                    .padding(.horizontal, -CSSpace.lg)  // il nastro va da bordo a bordo
+            }
+            benefits
+            // Con i caratteri molto grandi i piani scorrono: fissi in basso coprirebbero tutto.
+            if typeSize.isAccessibilitySize { planPicker }
+        }
+        .padding(.horizontal, CSSpace.lg)
+        .padding(.top, CSSpace.sm)
+        .padding(.bottom, CSSpace.sm)
+        .frame(maxHeight: .infinity, alignment: .top)
+    }
+
     private var closeButton: some View {
         Button(action: onClose) {
             Image(systemName: "xmark")
@@ -71,90 +97,58 @@ struct ProPaywallView: View {
         }
         .buttonStyle(CSPressStyle())
         .disabled(busy)
-        .padding(CSSpace.md)
         .accessibilityLabel("Chiudi")
     }
 
+    /// X e titolo sulla stessa riga, sopra le carte: la X non finisce mai sopra il nastro.
+    /// Il sottotitolo non c'è: le tre righe dei vantaggi dicono la stessa cosa.
     private var header: some View {
-        VStack(alignment: .leading, spacing: CSSpace.xs) {
+        HStack(spacing: CSSpace.sm) {
+            closeButton
             Text("CarSpot Pro")
-                .font(CSFont.display(34))
+                .font(CSFont.display(30))
                 .foregroundStyle(CSColor.ink)
+                .lineLimit(1)
+                .minimumScaleFactor(0.8)
                 .accessibilityAddTraits(.isHeader)
-            Text("Cinque volte più catture e nessuna pubblicità.")
-                .font(CSFont.body())
-                .foregroundStyle(CSColor.inkSecondary)
+                .modifier(EnterUp(index: 0, shown: appeared))
+        }
+    }
+
+    // MARK: - Vantaggi
+
+    private var benefits: some View {
+        let daily = CaptureQuota.freeDaily * CaptureQuota.proMultiplier
+        let weekly = CaptureQuota.freeWeekly * CaptureQuota.proMultiplier
+        return VStack(alignment: .leading, spacing: CSSpace.sm) {
+            benefit(1, icon: "camera.fill", title: "\(daily) catture al giorno", free: "\(CaptureQuota.freeDaily)")
+            benefit(2, icon: "calendar", title: "\(weekly) catture a settimana", free: "\(CaptureQuota.freeWeekly)")
+            benefit(3, icon: "rectangle.badge.xmark", title: "Niente pubblicità", free: nil)
+        }
+    }
+
+    private func benefit(_ index: Int, icon: String, title: LocalizedStringKey, free: String?) -> some View {
+        // Una riga sola per vantaggio: il confronto col Gratis sta a destra.
+        HStack(spacing: CSSpace.sm) {
+            Image(systemName: icon)
+                .font(CSFont.body(15).weight(.semibold))
+                .foregroundStyle(CSColor.accent)
+                .frame(width: iconSize, height: iconSize)
+                .background(CSColor.accent.opacity(0.14), in: .circle)
+                .accessibilityHidden(true)
+            Text(title)
+                .font(CSFont.title(17))
+                .foregroundStyle(CSColor.ink)
                 .fixedSize(horizontal: false, vertical: true)
-        }
-    }
-
-    // MARK: - Confronto
-
-    private var comparison: some View {
-        Surface(.group, padding: nil) {
-            VStack(spacing: 0) {
-                if !typeSize.isAccessibilitySize {
-                    HStack(spacing: 0) {
-                        Spacer()
-                        Text("Gratis").foregroundStyle(CSColor.inkSecondary).frame(width: columnWidth)
-                        Text("Pro").foregroundStyle(CSColor.ink).frame(width: columnWidth)
-                    }
-                    .font(CSFont.title(15))
-                    .padding(.vertical, CSSpace.sm)
-                    .accessibilityHidden(true)
-                    SurfaceDivider()
-                }
-                row("Catture al giorno", free: "\(CaptureQuota.freeDaily)",
-                    pro: "\(CaptureQuota.freeDaily * CaptureQuota.proMultiplier)")
-                SurfaceDivider()
-                row("Catture a settimana", free: "\(CaptureQuota.freeWeekly)",
-                    pro: "\(CaptureQuota.freeWeekly * CaptureQuota.proMultiplier)")
-                SurfaceDivider()
-                row("Pubblicità", free: String(localized: "Sì"), pro: String(localized: "No"))
-            }
-            // La colonna Pro è una fascia continua dall'intestazione all'ultima riga.
-            .background(alignment: .trailing) {
-                if !typeSize.isAccessibilitySize {
-                    CSColor.accent.opacity(0.14).frame(width: columnWidth)
-                }
+            Spacer(minLength: CSSpace.xs)
+            if let free {
+                Text("Gratis: \(free)")
+                    .font(CSFont.caption())
+                    .foregroundStyle(CSColor.inkSecondary)
             }
         }
-    }
-
-    private func row(_ label: LocalizedStringKey, free: String, pro: String) -> some View {
-        let isNumber = Int(pro) != nil  // il carattere arrotondato è solo per i numeri
-        return Group {
-            if typeSize.isAccessibilitySize {
-                VStack(alignment: .leading, spacing: CSSpace.xxs) {
-                    Text(label).font(CSFont.body()).foregroundStyle(CSColor.ink)
-                    Text("Pro: \(pro)").font(CSFont.title(22)).foregroundStyle(CSColor.ink)
-                    Text("Gratis: \(free)").font(CSFont.body()).foregroundStyle(CSColor.inkSecondary)
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(CSSpace.md)
-            } else {
-                HStack(spacing: 0) {
-                    Text(label)
-                        .font(CSFont.body())
-                        .foregroundStyle(CSColor.ink)
-                        .fixedSize(horizontal: false, vertical: true)
-                        .padding(.leading, CSSpace.md)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                    Text(free)
-                        .font(isNumber ? CSFont.numeric(17) : CSFont.body(17))
-                        .foregroundStyle(CSColor.inkSecondary)
-                        .frame(width: columnWidth)
-                    Text(pro)
-                        .font(isNumber ? CSFont.numeric(22) : CSFont.title(17))
-                        .foregroundStyle(CSColor.ink)
-                        .frame(width: columnWidth)
-                }
-                .padding(.vertical, CSSpace.md)
-            }
-        }
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(label)
-        .accessibilityValue("Gratis: \(free). Pro: \(pro).")
+        .accessibilityElement(children: .combine)
+        .modifier(EnterUp(index: index, shown: appeared))
     }
 
     // MARK: - Piani
@@ -163,7 +157,7 @@ struct ProPaywallView: View {
         if loading {
             VStack(spacing: CSSpace.sm) {
                 ForEach(0..<2, id: \.self) { _ in
-                    SkeletonBlock(cornerRadius: CSRadius.surface).frame(height: 68)
+                    SkeletonBlock(cornerRadius: CSRadius.surface).frame(height: 60)
                 }
             }
             .skeletonLoading()
@@ -218,7 +212,7 @@ struct ProPaywallView: View {
             }
             .padding(.horizontal, CSSpace.md)
             .padding(.vertical, CSSpace.sm)
-            .frame(minHeight: 68)
+            .frame(minHeight: 60)
             .background(shape.fill(CSColor.group))
             .overlay {
                 shape.strokeBorder(isSelected ? CSColor.accent : CSColor.hairline, lineWidth: isSelected ? 2 : 1)
@@ -344,5 +338,251 @@ struct ProPaywallView: View {
         } catch {
             message = Message(text: "Ripristino non riuscito. Controlla la connessione e riprova.")
         }
+    }
+}
+
+// MARK: - Entrata
+
+/// Sale di poco e compare, sfasato di 70 ms per elemento. Riduci movimento: solo dissolvenza.
+private struct EnterUp: ViewModifier {
+    let index: Int
+    let shown: Bool
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    func body(content: Content) -> some View {
+        content
+            .opacity(shown ? 1 : 0)
+            .offset(y: shown || reduceMotion ? 0 : 14)
+            .animation(.spring(duration: 0.5, bounce: 0).delay(0.2 + Double(index) * 0.07), value: shown)
+    }
+}
+
+// MARK: - Carte in alto
+
+/// Le tre varianti del paywall, mostrate a rotazione: ogni apertura passa alla successiva.
+enum ProHero: Int, CaseIterable {
+    /// Tre carte a ventaglio, la Leggendaria al centro col foil che segue il telefono.
+    case fan
+    /// Una carta Leggendaria grande che si inclina.
+    case card
+    /// Due file di carte che scorrono in direzioni opposte.
+    case strip
+
+    private static let key = "pro.paywallHero"
+
+    static func next() -> ProHero {
+        let count = UserDefaults.standard.integer(forKey: key)
+        UserDefaults.standard.set(count + 1, forKey: key)
+        return ProHero(rawValue: count % allCases.count) ?? .fan
+    }
+}
+
+/// Carte d'esempio: modelli presenti nel catalogo (immagine vera), rarità miste.
+@MainActor
+private enum ProSamples {
+    static let legend = SpotCard.sample[4]   // Porsche 911, Leggendaria
+    static let epic = SpotCard.sample[1]     // Alfa Romeo Giulia, Epica
+    static let rare = SpotCard.sample[2]     // Golf GTI, Rara
+    /// Una per rarità: Golf, Giulia, 911, Panda (la Delta non ha immagine nel catalogo).
+    static let strip = [2, 1, 4, 3].map { SpotCard.sample[$0] }
+
+    /// Catalogo dal bundle e immagini in cache prima che le carte compaiano: il paywall
+    /// d'apertura arriva prima che il Garage carichi il catalogo, e senza vedrebbe le sagome.
+    static func prefetch() async {
+        await CatalogStore.shared.loadLocal()
+        var jobs = strip.map { ($0, 400) }
+        jobs.append((legend, 800))   // carta grande (variante B)
+        let urls = jobs.compactMap { card, pixel in
+            info(card)?.image.flatMap { CatalogStore.shared.imageURL(for: $0) }.map { ($0, pixel) }
+        }
+        await withTaskGroup(of: Void.self) { group in
+            for (url, pixel) in urls {
+                group.addTask { _ = await CatalogImageLoader.shared.image(for: url, maxPixel: pixel) }
+            }
+        }
+    }
+
+    /// Scheda del catalogo; `nil` finché il catalogo non è caricato (resta la sagoma).
+    static func info(_ card: SpotCard) -> CardCatalogInfo? {
+        CatalogStore.shared.matcher.flatMap {
+            CardCatalogInfo.resolve(make: card.make, model: card.model, year: card.year, matcher: $0)
+        }
+    }
+}
+
+private struct ProHeroView: View {
+    let hero: ProHero
+    /// Le carte entrano solo con le immagini pronte (o dopo 1,5 s, per esempio offline).
+    @State private var ready = false
+
+    var body: some View {
+        GeometryReader { geo in
+            Group {
+                if ready {
+                    switch hero {
+                    case .fan: FanHero(height: geo.size.height)
+                    case .card: SingleCardHero(height: geo.size.height)
+                    case .strip: StripHero(height: geo.size.height)
+                    }
+                }
+            }
+            .frame(width: geo.size.width, height: geo.size.height)
+        }
+        .accessibilityHidden(true)
+        .task {
+            await withTaskGroup(of: Void.self) { group in
+                group.addTask { await ProSamples.prefetch() }
+                group.addTask { try? await Task.sleep(for: .seconds(1.5)) }
+                await group.next()
+                group.cancelAll()
+            }
+            ready = true
+        }
+    }
+}
+
+/// Carta che si inclina da sola una volta per mostrare il materiale, poi segue il giroscopio
+/// (come nel reveal). Niente dito: dentro lo scroll ruberebbe il trascinamento.
+private struct TiltingCard: View {
+    let card: SpotCard
+    var density: SpotCardView.Density = .full
+    var delay: Duration = .milliseconds(700)
+
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var tilt = CardTilt()
+    @State private var motion = MotionManager()
+    @State private var pitchBase: Double?
+
+    var body: some View {
+        SpotCardView(card: card, catalog: ProSamples.info(card),
+                     roll: max(-1, min(1, tilt.x / CardTilt.limit)),
+                     pitch: max(-1, min(1, tilt.y / CardTilt.limit)),
+                     density: density)
+            .rotation3DEffect(.degrees(tilt.x), axis: (x: 0, y: 1, z: 0), perspective: 0.55)
+            .rotation3DEffect(.degrees(tilt.y), axis: (x: 1, y: 0, z: 0), perspective: 0.55)
+            .task {
+                guard !reduceMotion else { return }
+                guard (try? await Task.sleep(for: delay)) != nil else { return }
+                tilt.setAuto(x: 9, y: -4)
+                guard (try? await Task.sleep(for: .milliseconds(1100))) != nil else { return }
+                tilt.setAuto(x: 0, y: 0)
+                motion.start()
+                pitchBase = motion.pitch
+            }
+            .onChange(of: [motion.roll, motion.pitch]) { _, _ in
+                guard let base = pitchBase else { return }
+                // ±8° a fondo scala; il beccheggio è relativo a come si tiene il telefono.
+                let pitch = max(-1, min(1, motion.pitch - base))
+                tilt.setGyro(x: motion.roll * 8, y: -pitch * 8)
+            }
+            .onDisappear {
+                tilt.stop()
+                motion.stop()
+            }
+    }
+}
+
+/// A · Rara ed Epica si aprono ai lati, la Leggendaria sale al centro.
+private struct FanHero: View {
+    let height: CGFloat
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var open = false
+
+    var body: some View {
+        let center = height * 0.9 * 0.7
+        let side = center * 0.84
+        ZStack {
+            sideCard(ProSamples.rare, width: side, direction: -1)
+            sideCard(ProSamples.epic, width: side, direction: 1)
+            TiltingCard(card: ProSamples.legend, density: .small, delay: .milliseconds(900))
+                .frame(width: center)
+                .offset(y: open || reduceMotion ? 0 : height * 0.12)
+                .opacity(open ? 1 : 0)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .onAppear {
+            withAnimation(reduceMotion ? .easeOut(duration: 0.3) : .spring(duration: 0.8, bounce: 0).delay(0.1)) {
+                open = true
+            }
+        }
+    }
+
+    private func sideCard(_ card: SpotCard, width: CGFloat, direction: CGFloat) -> some View {
+        let fanned = open || reduceMotion
+        return SpotCardView(card: card, catalog: ProSamples.info(card), density: .small, compact: true)
+            .frame(width: width)
+            .rotationEffect(.degrees(fanned ? 8 * direction : 0), anchor: .bottom)
+            .offset(x: fanned ? width * 0.5 * direction : 0, y: fanned ? height * 0.05 : height * 0.1)
+            .opacity(open ? 1 : 0)
+    }
+}
+
+/// B · Una sola carta grande che sale e prende luce.
+private struct SingleCardHero: View {
+    let height: CGFloat
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var shown = false
+
+    var body: some View {
+        let width = height * 0.95 * 0.7
+        // Sotto ~170 pt la densità media tronca marca e rarità.
+        TiltingCard(card: ProSamples.legend, density: width < 170 ? .small : width < 220 ? .medium : .full)
+            .frame(width: width)
+            .scaleEffect(shown || reduceMotion ? 1 : 0.9)
+            .offset(y: shown || reduceMotion ? 0 : height * 0.15)
+            .opacity(shown ? 1 : 0)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .onAppear {
+                withAnimation(reduceMotion ? .easeOut(duration: 0.3) : .spring(duration: 0.7, bounce: 0).delay(0.1)) {
+                    shown = true
+                }
+            }
+    }
+}
+
+/// C · Una fila di carte che sfila lenta. L'animazione è una sola (lineare, ripetuta)
+/// sull'offset, quindi le carte non si ridisegnano a ogni frame. Riduci movimento: fila ferma.
+/// Una fila e non due: nell'altezza disponibile due file darebbero carte troppo piccole
+/// (testi troncati) e uscirebbero dal riquadro.
+private struct StripHero: View {
+    let height: CGFloat
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var moving = false
+    @State private var shown = false
+
+    /// Punti al secondo.
+    private static let speed: CGFloat = 18
+
+    var body: some View {
+        let gap = CSSpace.sm
+        let width = (height - 2 * CSSpace.sm) * 0.7
+        let cards = ProSamples.strip.map { ($0, ProSamples.info($0)) }
+        let loop = CGFloat(cards.count) * (width + gap)
+        row(cards, width: width, gap: gap)
+            .offset(x: moving ? -loop : 0)
+            .padding(.vertical, CSSpace.sm)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+            .clipped()
+            .opacity(shown ? 1 : 0)
+            .onAppear {
+                withAnimation(.easeOut(duration: 0.6)) { shown = true }
+                guard !reduceMotion else { return }
+                withAnimation(.linear(duration: loop / Self.speed).repeatForever(autoreverses: false)) {
+                    moving = true
+                }
+            }
+    }
+
+    /// Tre giri della stessa fila (con carte piccole un giro è più stretto dello schermo):
+    /// a fine corsa l'animazione riparte senza salto visibile.
+    private func row(_ cards: [(SpotCard, CardCatalogInfo?)], width: CGFloat, gap: CGFloat) -> some View {
+        HStack(spacing: gap) {
+            ForEach(0..<cards.count * 3, id: \.self) { i in
+                SpotCardView(card: cards[i % cards.count].0, catalog: cards[i % cards.count].1,
+                             density: .small, compact: true)
+                    .frame(width: width)
+            }
+        }
+        .fixedSize()
     }
 }

@@ -218,8 +218,14 @@ struct SettingsView: View {
                     Self.trackSetting("community_sharing", on ? "on" : "off")
                 }
             ))
+            // Sotto i 14 anni (o senza anno) si può solo spegnere.
+            .disabled(!communitySharing && !AgeGate.canJoinCommunity(birthYear: AgeGate.storedBirthYear))
         } footer: {
-            Text("Gli altri vedono le auto che catturi da ora in poi, in un punto approssimato a circa \(Int(CommunityCell.sizeMeters)) m. Il punto esatto resta sul tuo iPhone. Spegnendo, togliamo quelli già condivisi.")
+            if communitySharing || AgeGate.canJoinCommunity(birthYear: AgeGate.storedBirthYear) {
+                Text("Gli altri vedono le auto che catturi da ora in poi, in un punto approssimato a circa \(Int(CommunityCell.sizeMeters)) m. Il punto esatto resta sul tuo iPhone. Spegnendo, togliamo quelli già condivisi.")
+            } else {
+                Text("La Community è dai 14 anni in su.")
+            }
         }
     }
 
@@ -329,6 +335,9 @@ struct SettingsView: View {
             }
             .foregroundStyle(CSColor.ink)
             LabeledContent("Versione", value: appVersion)
+            // Attribuzione dei confini dei quartieri, dovuta dalle licenze.
+            NavigationLink("Fonti dei dati") { DataSourcesView() }
+                .foregroundStyle(CSColor.ink)
         }
     }
 

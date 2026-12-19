@@ -4,7 +4,8 @@ import os
 
 private let rootLog = Logger(subsystem: "com.carspot.andrea.app", category: "root")
 
-/// Decide cosa mostrare all'avvio: (attesa sessione) → onboarding → login → setup profilo → app.
+/// Decide cosa mostrare all'avvio: (attesa sessione) → onboarding → login → setup profilo →
+/// domande senza risposta su questo telefono → app.
 /// Il login vive in `AppServices.auth` (Clerk o locale); `hasOnboarded` è in `@AppStorage`.
 /// Argomenti di debug per gli screenshot: `-skipAuth YES` salta tutto e va all'app
 /// (come ospite, con le carte demo); `-showLogin YES` salta l'onboarding e mostra il login; `-resetAuth YES`
@@ -19,13 +20,15 @@ struct RootGate: View {
     @AppStorage("hasOnboarded") private var hasOnboarded = false
     @State private var identifiedUserId: String?
     @State private var debugFlagsApplied = false
+    /// Domande iniziali già a posto per questo accesso: non si ricontrollano.
+    @State private var consentsDone = false
     /// Nome da spotter e primo setup (`onboarded_at`) dell'utente Clerk.
     @State private var account = ProfileAccount()
 
     private var auth: any AuthService { AppServices.auth }
 
     private enum Phase {
-        case loading, resolving, onboarding, login, profileSetup, app
+        case loading, resolving, onboarding, login, profileSetup, consents, app
 
         /// Schermate già usabili per `app.first_screen` (attesa e guscio bloccato no).
         var firstScreenName: StaticString? {
@@ -33,10 +36,16 @@ struct RootGate: View {
             case .loading, .resolving: nil
             case .onboarding: "onboarding"
             case .login: "login"
-            case .profileSetup: "setup"
+            case .profileSetup, .consents: "setup"
             case .app: "app"
             }
         }
+    }
+
+    /// Permessi o consensi mai chiesti qui (anche con un account già configurato altrove).
+    private var needsConsents: Bool {
+        !consentsDone && !UserDefaults.standard.bool(forKey: "skipAuth")
+            && !SetupPending.current(userId: auth.state.userId).isEmpty
     }
 
     private var phase: Phase {
@@ -47,17 +56,18 @@ struct RootGate: View {
         case .signedOut:
             return .login
         case .guest:
-            return .app
+            return needsConsents ? .consents : .app
         case .signedIn(let id):
             // Senza Supabase (auth locale) il setup non esiste: mai bloccare.
-            guard SupabaseBackend.shared != nil else { return .app }
+            guard SupabaseBackend.shared != nil else { return needsConsents ? .consents : .app }
             // Profilo ancora in caricamento: stesso sfondo neutro dell'attesa sessione.
             guard account.userId == id, let needsSetup = account.needsSetup else {
                 // Il guscio solo a chi di sicuro resta nell'app: a un account nuovo la mappa
                 // comparirebbe bloccata e verrebbe smontata per il setup.
-                return ProfileAccount.isCachedOnboarded(id) ? .loading : .resolving
+                return ProfileAccount.isCachedOnboarded(id) && !needsConsents ? .loading : .resolving
             }
-            return needsSetup ? .profileSetup : .app
+            if needsSetup { return .profileSetup }
+            return needsConsents ? .consents : .app
         }
     }
 
@@ -87,7 +97,10 @@ struct RootGate: View {
                 LoginView()
                     .transition(reduceMotion ? .opacity : .move(edge: .trailing).combined(with: .opacity))
             case .profileSetup:
-                ProfileSetupFlow(account: account)
+                ProfileSetupFlow(account: account) { consentsDone = true }
+                    .transition(.opacity)
+            case .consents:
+                ProfileSetupFlow(account: account, full: false) { consentsDone = true }
                     .transition(.opacity)
             case .onboarding:
                 OnboardingFlow { hasOnboarded = true }
@@ -102,6 +115,7 @@ struct RootGate: View {
         }
         .onChange(of: phase, initial: true) { _, phase in
             if let screen = phase.firstScreenName { AppTelemetry.shared.reportFirstScreen(screen) }
+            if phase == .app { consentsDone = true }
         }
         // Nome da spotter e iniziale dell'avatar per header, Oggi e Profilo.
         .environment(account)
@@ -167,6 +181,7 @@ struct RootGate: View {
             }
         case .signedOut:
             identifiedUserId = nil
+            consentsDone = false
             AppServices.errors.setUser(id: nil)
             AppServices.pro.identify(userId: nil)
             if let old, old != .signedOut {

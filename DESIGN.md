@@ -1,6 +1,6 @@
 ---
 name: CarSpot
-description: Car spotting come gioco di carte collezionabili — fondi neutri caldi, vetro nativo, carte pastello colorate per rarità e un accento rosa.
+description: Car spotting come gioco di carte collezionabili — fondi neutri caldi, vetro nativo, carte pastello colorate per rarità e un accento ciano (il colore dell'icona).
 colors:
   base: "#100F0E / #F3EFE7"
   panel: "#161412 / #F3EFE7"
@@ -11,7 +11,7 @@ colors:
   ink-secondary: "#C2BCB4 / #55504A"
   ink-tertiary: "#B1AAA2 / #655F58"
   ink-inverse: "#0D0C0B / #FFFFFF"
-  accent: "#FF84AE / #B8125A (default; a scelta)"
+  accent: "#12C3E8 / #0A6B80 (default Ciano; a scelta)"
   danger: "#FF8A70 / #B42318"
   success: "#3FD07F / #16773F"
   rarity-comune: "#A7B0BE"
@@ -101,7 +101,7 @@ se codice e documento divergono, vince il codice e questo file va aggiornato.
 
 **Creative North Star: "Carte chiare"** — carte collezionabili vere posate su un tavolo:
 fondi neutri e caldi (nero caldo o avorio), le carte pastello colorate per rarità che
-risaltano in entrambi i temi, un accento rosa per le azioni.
+risaltano in entrambi i temi, un accento ciano (default, a scelta) per le azioni.
 
 L'interfaccia è un'app da usare per strada, con una mano, spesso in fretta: gerarchie
 corte, un'azione primaria per schermata, numeri grandi e arrotondati che danno il tono
@@ -120,11 +120,11 @@ tutto il resto si tiene sobrio perché le carte possano brillare.
 
 Palette "Carte chiare" (scelta il 2026-11-11 al posto di "Nocturne"): fondi neutri caldi, mai
 blu-nero; il colore lo portano le carte, pastello e colorate per rarità anche in scuro, e un solo
-accento rosa. Valori scuro / chiaro. Confronto delle alternative: `design/palette/opzioni.html`.
+accento ciano (default). Valori scuro / chiaro. Confronto delle alternative: `design/palette/opzioni.html`.
 
 ### Primary
-- **Accento** (`CSColor.accent`, default Rosa `#FF84AE` / `#B8125A`; in Impostazioni 4 preset o qualsiasi colore, che `AccentChoice.readable` scurisce/schiarisce fino a ≥ 4,5:1): azioni, stato attivo, progresso e premi (PE, serie, zoom attivo), avatar. È il colore del giocatore, non delle carte. Testo sopra: `inkInverse`.
-- **A scelta in Impostazioni** (`AccentChoice`, 2026-11-12): Rosa, Lime `#D4FF3A`/`#456B00`, Acqua `#3DD8D0`/`#006A66`, Grafite `#F6F3EF`/`#151311`; ognuno ≥ 4,5:1 come testo e sotto l'etichetta. Esclusi ciano/blu/viola/oro (sembrano rarità), rosso/corallo (errori), verde (completato). `AccentStore` è `@Observable`: leggere `CSColor.accent` in un `body` basta perché il cambio si veda subito; `AppAppearance.applyToWindows()` aggiorna anche la tinta delle finestre (avvisi, controlli UIKit). I colori UIKit già creati (segnaposto della mappa) si aggiornano solo quando si ridisegnano.
+- **Accento** (`CSColor.accent`, default Ciano `#12C3E8` / `#0A6B80`, il ciano dell'icona reso leggibile, decisione utente 2026-12-19; in Impostazioni 4 preset o qualsiasi colore, che `AccentChoice.readable` scurisce/schiarisce fino a ≥ 4,5:1): azioni, stato attivo, progresso e premi (PE, serie, zoom attivo), avatar. È il colore del giocatore, non delle carte. Testo sopra: `inkInverse`.
+- **A scelta in Impostazioni** (`AccentChoice`, 2026-11-12, Ciano dal 2026-12-19): Ciano, Rosa `#FF84AE`/`#B8125A`, Lime `#D4FF3A`/`#456B00`, Grafite `#F6F3EF`/`#151311`; Acqua `#3DD8D0`/`#006A66` non si offre più (troppo vicino a Ciano) ma resta per chi l'aveva scelto. Ognuno ≥ 4,5:1 come testo e sotto l'etichetta. Esclusi blu/viola/oro (sembrano rarità; il Ciano dell'icona è l'eccezione voluta dall'utente), rosso/corallo (errori), verde (completato). `AccentStore` è `@Observable`: leggere `CSColor.accent` in un `body` basta perché il cambio si veda subito; `AppAppearance.applyToWindows()` aggiorna anche la tinta delle finestre (avvisi, controlli UIKit). I colori UIKit già creati (segnaposto della mappa) si aggiornano solo quando si ridisegnano.
 - **Velo d'accento** (`Surface(.hero, tint: CSColor.accent)`): parte da `group` + 10% (scuro) / 8% (chiaro) dell'accento; usato sul blocco livello di Oggi. Le icone delle missioni stanno su un cerchio al 16% dell'accento (o della rarità, per le missioni di rarità).
 - `accentWarm` (ambra) non c'è più: i premi usano `accent`, gli errori e gli avvisi `danger`.
 

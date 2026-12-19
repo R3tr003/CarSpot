@@ -32,6 +32,8 @@ final class CatalogStore {
     private(set) var imageBaseURL: URL?
 
     @ObservationIgnored private var didLoad = false
+    /// Catalogo pubblicato, base per l'aggiornamento remoto.
+    @ObservationIgnored private var current: LoadedCatalog?
 
     init() {}
 
@@ -40,20 +42,26 @@ final class CatalogStore {
         imageBaseURL?.appending(path: image.path)
     }
 
-    /// Una volta sola: snapshot locale, poi aggiornamento remoto in silenzio.
+    /// Solo lo snapshot locale, senza rete: per l'onboarding, prima dell'accesso
+    /// (le tabelle del catalogo si leggono solo da autenticati). Non consuma `load()`.
+    func loadLocal() async {
+        guard current == nil, let local = await loadLocalCatalog(), current == nil else { return }
+        publish(local)
+        log.info("Catalogo locale: \(local.index.modelCount) modelli")
+    }
+
+    /// Una volta sola: snapshot locale (se non c'è già), poi aggiornamento remoto in silenzio.
     func load() async {
         guard !didLoad else { return }
         didLoad = true
 
-        guard let local = await loadLocalCatalog() else {
+        await loadLocal()
+        guard let local = current else {
             // Mai uno spinner infinito: catalogo vuoto, l'album mostra gli stati vuoti.
             log.fault("Nessuno snapshot del catalogo disponibile")
             publish(LoadedCatalog(Self.emptySnapshot))
             return
         }
-        publish(local)
-        log.info("Catalogo locale: \(local.index.modelCount) modelli")
-
         guard let client = SupabaseBackend.shared?.client else { return }
         do {
             let changes = try await SupabaseCatalogService(client: client)
@@ -69,6 +77,7 @@ final class CatalogStore {
     }
 
     private func publish(_ loaded: LoadedCatalog) {
+        current = loaded
         index = loaded.index
         matcher = loaded.matcher
         imageBaseURL = loaded.snapshot.imageBaseURL

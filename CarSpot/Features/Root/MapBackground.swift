@@ -105,7 +105,6 @@ final class MapHost: NSObject, MKMapViewDelegate, UIGestureRecognizerDelegate {
         mapView.showsCompass = false
         addTrackingButton()
         mapView.register(SpotPinView.self, forAnnotationViewWithReuseIdentifier: SpotPinView.reuseID)
-        mapView.register(NeighborhoodLabelView.self, forAnnotationViewWithReuseIdentifier: NeighborhoodLabelView.reuseID)
         mapView.register(SpotClusterView.self, forAnnotationViewWithReuseIdentifier: SpotClusterView.reuseID)
         addTerritoryTap()
         mapView.isRotateEnabled = true
@@ -350,8 +349,14 @@ final class MapHost: NSObject, MKMapViewDelegate, UIGestureRecognizerDelegate {
     private var framingInsets: UIEdgeInsets {
         UIEdgeInsets(top: mapView.safeAreaInsets.top + CSSpace.xl,
                      left: CSSpace.lg + CSSpace.xs,
-                     bottom: min(panelCover, mapView.bounds.height * framingMaxFraction) + CSSpace.lg,
+                     bottom: framingBottom(min(panelCover, mapView.bounds.height * framingMaxFraction)),
                      right: CSSpace.lg + CSSpace.xs)
+    }
+
+    /// MapKit inquadra già dentro area sicura + margine (`updateMargins`): qui va solo la parte
+    /// in più, se no il pannello conta due volte e il punto finisce in alto.
+    private func framingBottom(_ cover: CGFloat) -> CGFloat {
+        max(0, cover + CSSpace.lg - mapView.safeAreaInsets.bottom - max(0, appliedBottomMargin))
     }
 
     /// `MKUserTrackingButton` in un cerchio di vetro nativo in alto a destra; sotto, la bussola
@@ -390,9 +395,7 @@ final class MapHost: NSObject, MKMapViewDelegate, UIGestureRecognizerDelegate {
     /// Il guscio dice a che altezza è il pannello (al cambio di detent, non a ogni frame
     /// del trascinamento: margini che cambiano mentre la mappa segue l'utente la fanno tremare).
     func setPanel(_ size: PanelSize) {
-        guard size != panel else { return }
         panel = size
-        updateMargins()
     }
 
     /// Altezza coperta dal pannello, limitata: sopra resta sempre una fascia di mappa.
@@ -406,12 +409,15 @@ final class MapHost: NSObject, MKMapViewDelegate, UIGestureRecognizerDelegate {
         return max(0, min(raw, height - mapView.safeAreaInsets.top - minVisibleMap))
     }
 
-    /// Margine inferiore della mappa = pannello: "La mia posizione" (che segue l'utente)
-    /// centra il puntino nella parte visibile, e logo/Legal salgono sopra il pannello.
-    /// I margini partono dall'area sicura, che quindi si toglie.
+    /// Fascia in basso fuori dall'area utile di MapKit: sempre quella del pannello piccolo, così
+    /// logo e Legal di Apple stanno fissi in basso a sinistra (decisione utente 2026-12-19) e
+    /// "La mia posizione" centra il puntino sopra il pannello piccolo.
+    private var marginCover: CGFloat { RootShellView.smallHeight }
+
+    /// Il margine parte dall'area sicura, che quindi si toglie.
     func updateMargins() {
         guard mapView.bounds.height > 0 else { return }
-        let bottom = max(0, panelCover - mapView.safeAreaInsets.bottom)
+        let bottom = max(0, marginCover - mapView.safeAreaInsets.bottom)
         guard abs(appliedBottomMargin - bottom) > 0.5 else { return }
         appliedBottomMargin = bottom
         mapView.layoutMargins.bottom = bottom
@@ -492,9 +498,6 @@ final class MapHost: NSObject, MKMapViewDelegate, UIGestureRecognizerDelegate {
             (view as? SpotClusterView)?.configure(with: cluster)
             return view
         }
-        if annotation is NeighborhoodLabel {
-            return mapView.dequeueReusableAnnotationView(withIdentifier: NeighborhoodLabelView.reuseID, for: annotation)
-        }
         if let community = annotation as? CommunityAnnotation {
             let view = mapView.dequeueReusableAnnotationView(withIdentifier: SpotPinView.reuseID, for: community)
             view.clusteringIdentifier = Self.clusterID
@@ -554,7 +557,7 @@ final class MapHost: NSObject, MKMapViewDelegate, UIGestureRecognizerDelegate {
     private func zoom(to coordinate: CLLocationCoordinate2D) {
         // Il pannello dello spot si apre sempre a metà: si inquadra per quello.
         var insets = framingInsets
-        insets.bottom = mapView.bounds.height * framingMaxFraction + CSSpace.lg
+        insets.bottom = framingBottom(mapView.bounds.height * framingMaxFraction)
         var rect = Self.square(around: coordinate, meters: pinZoomMeters)
         let fitted = mapView.mapRectThatFits(rect, edgePadding: insets)
         let current = mapView.visibleMapRect.size.width

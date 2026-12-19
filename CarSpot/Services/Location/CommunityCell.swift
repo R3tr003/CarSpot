@@ -48,6 +48,21 @@ enum CommunitySharing {
         defaults.bool(forKey: enabledKey(for: userId))
     }
 
+    /// Falso finché l'utente non ha mai scelto Sì o No.
+    static func hasAnswered(userId: String?, defaults: UserDefaults = .standard) -> Bool {
+        defaults.object(forKey: enabledKey(for: userId)) != nil
+    }
+
+    /// Risposta data nella configurazione iniziale: un "No" di chi non condivideva qui non
+    /// cancella dal server quanto condiviso da un altro telefono.
+    static func answer(_ share: Bool, userId: String?, defaults: UserDefaults = .standard) {
+        if share || isEnabled(userId: userId, defaults: defaults) {
+            setEnabled(share, userId: userId, defaults: defaults)
+        } else {
+            defaults.set(false, forKey: enabledKey(for: userId))
+        }
+    }
+
     static func setEnabled(_ on: Bool, userId: String?, defaults: UserDefaults = .standard) {
         let sinceKey = UserDefaults.accountKey(sinceBase, userId)
         defaults.set(on, forKey: enabledKey(for: userId))

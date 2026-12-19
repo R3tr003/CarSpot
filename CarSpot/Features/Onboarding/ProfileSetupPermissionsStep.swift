@@ -1,154 +1,33 @@
 import SwiftUI
-import AVFoundation
-import CoreLocation
 
-/// Passo 3 · permessi spiegati (facoltativi): fotocamera e posizione.
+/// Una domanda per pagina: fotocamera, posizione, Community, statistiche. I pulsanti stanno
+/// nella barra di `ProfileSetupFlow`.
 struct ProfileSetupPermissionsStep: View {
-    var location: LocationManager
-
-    @Environment(\.scenePhase) private var scenePhase
-    @Environment(\.openURL) private var openURL
-    @State private var camera = AVCaptureDevice.authorizationStatus(for: .video)
-
-    private enum Access: Equatable { case undetermined, granted, denied, restricted }
-
-    private var cameraAccess: Access {
-        switch camera {
-        case .authorized: .granted
-        case .denied: .denied
-        case .restricted: .restricted
-        default: .undetermined
-        }
-    }
-
-    private var locationAccess: Access {
-        switch location.status {
-        case .authorizedWhenInUse, .authorizedAlways: .granted
-        case .denied: .denied
-        case .restricted: .restricted
-        default: .undetermined
-        }
-    }
+    var step: SetupStep
 
     var body: some View {
-        ProfileSetupPage(
-            title: "Due permessi, spiegati bene",
-            subtitle: "Servono per giocare al meglio, ma puoi decidere anche più tardi."
-        ) {
-            VStack(spacing: CSSpace.md) {
-                PermissionRow(
-                    icon: "camera.fill",
-                    title: "Fotocamera",
-                    detail: "Per fotografare le auto e trasformarle in carte. Volti e targhe vengono sfocati sul telefono, prima di qualsiasi invio.",
-                    access: cameraAccess,
-                    lossNote: "Senza fotocamera non puoi catturare auto.",
-                    allow: requestCamera,
-                    openSettings: openSettings
-                )
-                PermissionRow(
-                    icon: "location.fill",
-                    title: "Posizione",
-                    detail: "Per assegnare l'avvistamento al quartiere giusto. La posizione esatta non viene mai mostrata.",
-                    access: locationAccess,
-                    lossNote: "Senza posizione le carte non mostrano la zona.",
-                    allow: { location.request() },
-                    openSettings: openSettings
-                )
-            }
-        }
-        // Rientro da Impostazioni: rilegge lo stato della fotocamera.
-        .onChange(of: scenePhase) { _, phase in
-            if phase == .active { camera = AVCaptureDevice.authorizationStatus(for: .video) }
+        switch step {
+        case .camera:
+            page("camera.fill", title: "Fotocamera",
+                 subtitle: "Per fotografare le auto e trasformarle in carte. Volti e targhe vengono sfocati sul telefono, prima di qualsiasi invio.")
+        case .location:
+            page("location.fill", title: "Posizione",
+                 subtitle: "Per assegnare l'avvistamento al quartiere giusto. La posizione esatta non viene mai mostrata.")
+        case .community:
+            page("person.2.fill", title: "Mostri i tuoi spot nella Community?",
+                 subtitle: "Gli altri vedono le auto che catturi da ora in poi, in un punto approssimato a circa \(Int(CommunityCell.sizeMeters)) m. Il punto esatto resta sul tuo iPhone. Spegnendo, togliamo quelli già condivisi.")
+        default:
+            page("chart.bar.fill", title: "Ci aiuti a migliorare CarSpot?",
+                 subtitle: "Raccogliamo statistiche anonime d'uso: quali schermate usi e quante carte raccogli per rarità. Puoi cambiare idea quando vuoi in Profilo.")
         }
     }
 
-    private func requestCamera() {
-        Task {
-            let granted = await AVCaptureDevice.requestAccess(for: .video)
-            AppServices.analytics.track(.permissionAnswered(permission: .camera, granted: granted))
-            camera = AVCaptureDevice.authorizationStatus(for: .video)
-        }
-    }
-
-    private func openSettings() {
-        if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) }
-    }
-
-    private struct PermissionRow: View {
-        var icon: String
-        var title: LocalizedStringResource
-        var detail: LocalizedStringKey
-        var access: Access
-        /// Cosa si perde se il permesso non è concesso.
-        var lossNote: LocalizedStringResource
-        var allow: () -> Void
-        var openSettings: () -> Void
-
-        @Environment(\.accessibilityReduceMotion) private var reduceMotion
-
-        var body: some View {
-            GlassPanel(cornerRadius: CSRadius.lg) {
-                VStack(alignment: .leading, spacing: CSSpace.md) {
-                    HStack(spacing: CSSpace.md) {
-                        Image(systemName: icon)
-                            .font(CSFont.title(18))
-                            .foregroundStyle(CSColor.accent)
-                            .frame(minWidth: CSSpace.lg)
-                            .accessibilityHidden(true)
-                        Text(title)
-                            .font(CSFont.title(18))
-                            .foregroundStyle(CSColor.ink)
-                        Spacer(minLength: 0)
-                        if access == .granted {
-                            Label("Consentito", systemImage: "checkmark.circle.fill")
-                                .font(CSFont.caption(13))
-                                .foregroundStyle(CSColor.accent)
-                                .transition(.opacity)
-                        }
-                    }
-                    Text(detail)
-                        .font(CSFont.body(14))
-                        .foregroundStyle(CSColor.inkSecondary)
-                        .fixedSize(horizontal: false, vertical: true)
-
-                    switch access {
-                    case .undetermined:
-                        actionButton("Consenti", action: allow)
-                            .accessibilityLabel("Consenti \(String(localized: title).lowercased())")
-                    case .denied:
-                        note(String(localized: lossNote))
-                        actionButton("Apri Impostazioni", action: openSettings)
-                            .accessibilityLabel("Apri Impostazioni per \(String(localized: title).lowercased())")
-                    case .restricted:
-                        // Limitato da controlli del dispositivo: Impostazioni non può cambiarlo.
-                        note(String(localized: "\(String(localized: lossNote)) L'accesso è limitato dalle restrizioni di questo dispositivo."))
-                    case .granted:
-                        EmptyView()
-                    }
-                }
-            }
-            .animation(reduceMotion ? nil : .spring(duration: 0.3, bounce: 0), value: access)
-            .sensoryFeedback(.success, trigger: access) { _, new in new == .granted }
-        }
-
-        /// `text` è già localizzato (composto a runtime).
-        private func note(_ text: String) -> some View {
-            Text(verbatim: text)
-                .font(CSFont.caption(13))
-                .foregroundStyle(CSColor.danger)
-                .fixedSize(horizontal: false, vertical: true)
-        }
-
-        private func actionButton(_ label: LocalizedStringKey, action: @escaping () -> Void) -> some View {
-            Button(action: action) {
-                Text(label)
-                    .font(CSFont.title(15))
-                    .foregroundStyle(CSColor.inkInverse)
-                    .frame(maxWidth: .infinity, minHeight: CSSize.minTap)
-                    .background(CSColor.accent, in: .capsule)
-                    .contentShape(.capsule)
-            }
-            .buttonStyle(CSPressStyle())
+    private func page(_ icon: String, title: LocalizedStringKey, subtitle: LocalizedStringKey) -> some View {
+        ProfileSetupPage(title: title, subtitle: subtitle) {
+            Image(systemName: icon)
+                .font(CSFont.display(64))
+                .foregroundStyle(CSColor.accent)
+                .accessibilityHidden(true)
         }
     }
 }

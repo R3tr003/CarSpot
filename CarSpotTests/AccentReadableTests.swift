@@ -21,4 +21,11 @@ struct AccentReadableTests {
         // Il rosa di default passa già: niente correzioni.
         #expect(AccentChoice.readable(0xB8125A).light == 0xB8125A)
     }
+
+    @Test func cyanMatchesAppIcon() {
+        // Il preset Ciano è il colore dell'icona reso leggibile, non una tinta scelta a mano.
+        let (light, dark) = AccentChoice.readable(0x12C3E8)
+        #expect(AccentChoice.ciano.hexes.light == light)
+        #expect(AccentChoice.ciano.hexes.dark == dark)
+    }
 }

@@ -157,16 +157,6 @@
         }
       }
     },
-    "%@ L'accesso è limitato dalle restrizioni di questo dispositivo." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ Access is limited by this device's restrictions."
-          }
-        }
-      }
-    },
     "%@, %lld da riscattare" : {
       "localizations" : {
         "en" : {
@@ -906,16 +896,6 @@
         }
       }
     },
-    "Apri Impostazioni per %@" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Open Settings for %@"
-          }
-        }
-      }
-    },
     "Apri la carta" : {
       "localizations" : {
         "en" : {
@@ -1558,16 +1538,6 @@
         }
       }
     },
-    "Confini dei quartieri: elaborazione CarSpot su dati ISTAT (CC BY 4.0) e © OpenStreetMap contributors (ODbL). Alcuni confini sono stimati." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Neighborhood boundaries: CarSpot processing of ISTAT data (CC BY 4.0) and © OpenStreetMap contributors (ODbL). Some boundaries are estimated."
-          }
-        }
-      }
-    },
     "Conquista il quartiere" : {
       "localizations" : {
         "en" : {
@@ -1804,16 +1774,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Available"
-          }
-        }
-      }
-    },
-    "Due permessi, spiegati bene" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Two permissions, clearly explained"
           }
         }
       }
@@ -3927,26 +3887,6 @@
         }
       }
     },
-    "Senza fotocamera non puoi catturare auto." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Without the camera you can't capture cars."
-          }
-        }
-      }
-    },
-    "Senza posizione le carte non mostrano la zona." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Without location, cards won't show the area."
-          }
-        }
-      }
-    },
     "Serie di %lld giorni" : {
       "localizations" : {
         "en" : {
@@ -4055,16 +3995,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Service unavailable right now"
-          }
-        }
-      }
-    },
-    "Servono per giocare al meglio, ma puoi decidere anche più tardi." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "They help you play at your best, but you can decide later too."
           }
         }
       }
@@ -6305,16 +6235,6 @@
         }
       }
     },
-    "Ci serve solo l'anno, per mostrarti annunci adatti alla tua età. Resta su questo iPhone." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "We only need the year, to show you ads that suit your age. It stays on this iPhone."
-          }
-        }
-      }
-    },
     "Anno di nascita" : {
       "localizations" : {
         "en" : {
@@ -6341,16 +6261,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ad privacy"
-          }
-        }
-      }
-    },
-    "Passo %lld di 6" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Step %lld of 6"
           }
         }
       }
@@ -6587,42 +6497,12 @@
         }
       }
     },
-    "Cinque volte più catture e nessuna pubblicità." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Five times more captures and no ads."
-          }
-        }
-      }
-    },
     "Gratis" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Free"
-          }
-        }
-      }
-    },
-    "Catture al giorno" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Captures per day"
-          }
-        }
-      }
-    },
-    "Catture a settimana" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Captures per week"
           }
         }
       }
@@ -6673,16 +6553,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Free: %@"
-          }
-        }
-      }
-    },
-    "Gratis: %@. Pro: %@." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Free: %1$@. Pro: %2$@."
           }
         }
       }
@@ -6833,6 +6703,166 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Payment failed. Check your Apple ID payment method and try again."
+          }
+        }
+      }
+    },
+    "%lld catture a settimana" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld captures per week"
+          }
+        }
+      }
+    },
+    "%lld catture al giorno" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld captures per day"
+          }
+        }
+      }
+    },
+    "Ciano" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cyan"
+          }
+        }
+      }
+    },
+    "Confini dei quartieri" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Neighborhood boundaries"
+          }
+        }
+      }
+    },
+    "Elaborazione CarSpot su dati ISTAT (Basi territoriali 2021) e © OpenStreetMap contributors. Alcuni confini sono stimati." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "CarSpot processing of ISTAT data (Basi territoriali 2021) and © OpenStreetMap contributors. Some boundaries are estimated."
+          }
+        }
+      }
+    },
+    "Fonti dei dati" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Data sources"
+          }
+        }
+      }
+    },
+    "Licenza ISTAT: CC BY 4.0" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ISTAT licence: CC BY 4.0"
+          }
+        }
+      }
+    },
+    "Mostri i tuoi spot nella Community?" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Show your spots in the Community?"
+          }
+        }
+      }
+    },
+    "Niente pubblicità" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No ads"
+          }
+        }
+      }
+    },
+    "No, non condividere" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No, don't share"
+          }
+        }
+      }
+    },
+    "Passo %lld di %lld" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Step %1$lld of %2$lld"
+          }
+        }
+      }
+    },
+    "Sì, condividi" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Yes, share them"
+          }
+        }
+      }
+    },
+    "© OpenStreetMap contributors (ODbL)" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "© OpenStreetMap contributors (ODbL)"
+          }
+        }
+      }
+    },
+    "Scegli l'anno" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choose the year"
+          }
+        }
+      }
+    },
+    "La Community è dai 14 anni in su." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The Community is for ages 14 and up."
+          }
+        }
+      }
+    },
+    "Ci serve solo l'anno, per mostrarti annunci adatti e per la Community, che è dai 14 anni. Resta su questo iPhone." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "We only need the year, to show you suitable ads and for the Community, which is for ages 14 and up. It stays on this iPhone."
           }
         }
       }

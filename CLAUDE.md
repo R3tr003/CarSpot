@@ -24,9 +24,11 @@ xcodebuild -project CarSpot.xcodeproj -scheme CarSpot -configuration Debug \
 
 ## Sessioni parallele e subagent
 
-- Stessa cartella, niente worktree, ognuna sui suoi file con `-derivedDataPath build-<nome>`
-  (pacchetti in `.spm-cache`, condivisa); i commit li fa la sessione principale. A fine lavoro
-  la sessione cancella la sua cartella: `rm -rf build-<nome>`.
+- Stessa cartella, niente worktree, ognuna sui suoi file; i commit li fa la sessione principale.
+- **Le sessioni secondarie non compilano** (decisione utente 2026-12-19: rallentavano tutto).
+  Scrivono il codice, chiudono con file toccati, dubbi e chiavi nuove di `Localizable.xcstrings`.
+  La build la fa solo la sessione principale, una volta, quando tutte hanno finito; poi
+  rimanda a ciascuna le correzioni.
 - Lavoro a lotti (es. dati del catalogo): prima uno script deterministico; LLM solo dove serve,
   2–3 subagent alla volta, Haiku dove basta. Il 2026-11-09 tredici agenti Sonnet in parallelo
   hanno esaurito in minuti il limite di 5 ore dell'account.

@@ -79,6 +79,7 @@ struct OnboardingFlow: View {
                 .padding(.bottom, CSSpace.xxl)
             }
         }
+        .task { await OnboardingSamples.prefetch() }
         // Il consenso arriva all'ultima pagina: di norma l'evento viene scartato (resta per completezza).
         .onChange(of: page, initial: true) { _, new in
             AppServices.analytics.track(.onboardingStepViewed(step: new))
@@ -143,26 +144,75 @@ private struct StatsPage: View {
     }
 }
 
-/// Carte d'esempio dell'onboarding: le stesse `SpotCardView` della collezione.
+/// Auto d'esempio dell'onboarding: le stesse `SpotCardView` del Garage, con l'immagine del
+/// catalogo (snapshot nel bundle, immagini scaricate e messe in cache da `CatalogImageLoader`).
+/// Senza rete resta la sagoma, come nel Garage.
+@MainActor
 private enum OnboardingSamples {
     static let bigCardWidth: CGFloat = 230
     static let smallCardWidth: CGFloat = 150
+    /// Lato lungo delle immagini: lo stesso che chiedono le carte (piena 800, compatta 400).
+    static let bigPixel = 800
+    static let smallPixel = 400
     static let statsCard = SpotCard.sample[1]          // Alfa Romeo Giulia Quadrifoglio, Epica
-    static let collection = [SpotCard.sample[3], SpotCard.sample[0]]   // Comune e Leggendaria
-    /// Scheda della Giulia Quadrifoglio (510 CV, 0–100 in 3,9 s, 307 km/h), senza immagine:
-    /// l'onboarding gira prima che il catalogo sia caricato.
-    static let statsCatalog = CardCatalogInfo(
-        modelId: "onboarding", name: "Giulia Quadrifoglio", yearStart: 2016, yearEnd: nil,
-        image: nil, bodyType: .berlina,
-        details: CatalogModelDetails(
-            modelId: "onboarding", segment: .d, powertrains: [.petrol],
-            powerKwMin: nil, powerKwMax: 375, topSpeedKmh: 307, accelerationS: 3.9,
-            lengthMm: nil, weightKg: nil, seats: nil, priceEurFrom: nil, unitsBuilt: nil,
-            designer: nil, builtIn: [], generations: [],
-            descriptionIt: nil, descriptionEn: nil, funFactIt: nil, funFactEn: nil,
-            dataQuality: "verified", updatedAt: .distantPast
+    static let collection = [SpotCard.sample[3], SpotCard.sample[4]]   // Panda Comune, 911 Leggendaria
+
+    /// Auto sulla mappa del quartiere: modelli e rarità diversi, posizione in coordinate 0…1.
+    struct MapCar: Identifiable {
+        let make: String, model: String, year: Int
+        let rarity: Rarity
+        let at: UnitPoint
+        var id: String { model }
+    }
+    static let mapCars: [MapCar] = [
+        MapCar(make: "Fiat", model: "Panda", year: 2014, rarity: .comune, at: UnitPoint(x: 0.17, y: 0.24)),
+        MapCar(make: "Volkswagen", model: "Golf GTI", year: 2019, rarity: .rara, at: UnitPoint(x: 0.76, y: 0.22)),
+        MapCar(make: "Lamborghini", model: "Countach", year: 1985, rarity: .leggendaria, at: UnitPoint(x: 0.40, y: 0.55)),
+        MapCar(make: "Toyota", model: "Supra", year: 2020, rarity: .epica, at: UnitPoint(x: 0.62, y: 0.74)),
+        MapCar(make: "Fiat", model: "500", year: 2010, rarity: .comune, at: UnitPoint(x: 0.86, y: 0.62))
+    ]
+
+    /// Scheda del catalogo; `nil` finché il catalogo non è caricato o se il modello manca.
+    static func info(_ make: String, _ model: String, _ year: Int) -> CardCatalogInfo? {
+        CatalogStore.shared.matcher.flatMap {
+            CardCatalogInfo.resolve(make: make, model: model, year: year, matcher: $0)
+        }
+    }
+    static func info(_ card: SpotCard) -> CardCatalogInfo? { info(card.make, card.model, card.year) }
+
+    /// Scheda della Giulia Quadrifoglio (510 CV, 0–100 in 3,9 s, 307 km/h) con l'immagine
+    /// del catalogo: i numeri restano quelli della Quadrifoglio, non della Giulia base.
+    static var statsCatalog: CardCatalogInfo {
+        CardCatalogInfo(
+            modelId: "onboarding", name: "Giulia Quadrifoglio", yearStart: 2016, yearEnd: nil,
+            image: info(statsCard)?.image, bodyType: .berlina,
+            details: CatalogModelDetails(
+                modelId: "onboarding", segment: .d, powertrains: [.petrol],
+                powerKwMin: nil, powerKwMax: 375, topSpeedKmh: 307, accelerationS: 3.9,
+                lengthMm: nil, weightKg: nil, seats: nil, priceEurFrom: nil, unitsBuilt: nil,
+                designer: nil, builtIn: [], generations: [],
+                descriptionIt: nil, descriptionEn: nil, funFactIt: nil, funFactEn: nil,
+                dataQuality: "verified", updatedAt: .distantPast
+            )
         )
-    )
+    }
+
+    /// Scarica le immagini mentre si legge la prima pagina: arrivate alle carte sono già pronte.
+    static func prefetch() async {
+        // Solo lo snapshot nel bundle: l'aggiornamento remoto lo fa il Garage dopo l'accesso.
+        await CatalogStore.shared.loadLocal()
+        var jobs: [(CatalogImage?, Int)] = [(info(statsCard)?.image, bigPixel)]
+        jobs += collection.map { (info($0)?.image, smallPixel) }
+        jobs += mapCars.map { (info($0.make, $0.model, $0.year)?.image, smallPixel) }
+        let urls = jobs.compactMap { image, pixel in
+            image.flatMap { CatalogStore.shared.imageURL(for: $0) }.map { ($0, pixel) }
+        }
+        await withTaskGroup(of: Void.self) { group in
+            for (url, pixel) in urls {
+                group.addTask { _ = await CatalogImageLoader.shared.image(for: url, maxPixel: pixel) }
+            }
+        }
+    }
 }
 
 // MARK: - Pagina 2 · Collezione
@@ -179,7 +229,7 @@ private struct CollectionPage: View {
         ) {
             HStack(spacing: CSSpace.sm) {
                 ForEach(Array(OnboardingSamples.collection.enumerated()), id: \.offset) { i, card in
-                    SpotCardView(card: card, density: .medium, compact: true)
+                    SpotCardView(card: card, catalog: OnboardingSamples.info(card), density: .medium, compact: true)
                         .frame(width: OnboardingSamples.smallCardWidth)
                         // Con Reduce Motion solo dissolvenza.
                         .offset(y: appear || reduceMotion ? 0 : CSSpace.xl)
@@ -197,11 +247,10 @@ private struct CollectionPage: View {
     }
 }
 
-// MARK: - Pagina 3 · Amici / mappa animata
+// MARK: - Pagina 3 · Quartiere con le auto avvistate
 
 private struct FriendsPage: View {
     var active: Bool
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var appear = false
     var body: some View {
         OnboardingScaffold(
@@ -209,34 +258,123 @@ private struct FriendsPage: View {
             title: "Conquista il quartiere",
             subtitle: "Vedi dove sono stati fatti gli avvistamenti e sfida gli altri spotter sulla mappa."
         ) {
-            ZStack {
-                ForEach(0..<6, id: \.self) { i in
-                    let angle = Double(i) / 6 * .pi * 2
-                    Circle()
-                        .fill(Rarity.allCases[i % 4].linearGradient)
-                        .frame(width: 46, height: 46)
-                        .overlay(Image(systemName: "car.fill").font(.system(size: 16, weight: .bold)).foregroundStyle(CSColor.inkOnBright))
-                        // Con Reduce Motion i cerchi stanno già in posizione: solo opacità.
-                        .offset(
-                            x: appear || reduceMotion ? cos(angle) * 92 : 0,
-                            y: appear || reduceMotion ? sin(angle) * 92 : 0
-                        )
-                        .opacity(appear ? 1 : 0)
-                        .animation(
-                            reduceMotion ? .easeOut(duration: 0.3)
-                                : .spring(duration: 0.5, bounce: 0).delay(Double(i) * 0.04),
-                            value: appear
-                        )
-                }
-                Circle()
-                    .fill(CSColor.accent)
-                    .frame(width: 58, height: 58)
-                    .overlay(Image(systemName: "mappin.and.ellipse").font(.system(size: 22, weight: .bold)).foregroundStyle(CSColor.inkInverse))
-            }
-            .frame(height: 240)
-            .accessibilityHidden(true)
+            NeighborhoodMiniMap(appear: appear)
+                .accessibilityHidden(true)
         }
         .onChange(of: active, initial: true) { _, now in appear = now }
+    }
+}
+
+/// Mappa disegnata (non MapKit: niente rete né posizione prima dell'accesso). Colori neutri
+/// come la mappa vera: segnaposto con l'auto del catalogo e l'anello di rarità, quartieri grigi;
+/// quello conquistato si chiude a fine animazione.
+private struct NeighborhoodMiniMap: View {
+    var appear: Bool
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    /// Fisso come il riquadro: i segnaposto sono decorativi e con Dynamic Type si sovrapporrebbero.
+    private let pinSide: CGFloat = 52
+
+    private static let size = CGSize(width: 300, height: 236)
+    /// Vie principali e secondarie, polilinee in coordinate 0…1.
+    private static let mainStreets: [[UnitPoint]] = [
+        [UnitPoint(x: 0, y: 0.42), UnitPoint(x: 0.52, y: 0.38), UnitPoint(x: 1, y: 0.46)],
+        [UnitPoint(x: 0.56, y: 0), UnitPoint(x: 0.52, y: 0.38), UnitPoint(x: 0.46, y: 1)]
+    ]
+    private static let sideStreets: [[UnitPoint]] = [
+        [UnitPoint(x: 0, y: 0.12), UnitPoint(x: 1, y: 0.08)],
+        [UnitPoint(x: 0, y: 0.80), UnitPoint(x: 1, y: 0.88)],
+        [UnitPoint(x: 0.26, y: 0), UnitPoint(x: 0.22, y: 1)],
+        [UnitPoint(x: 0.80, y: 0), UnitPoint(x: 0.74, y: 1)],
+        [UnitPoint(x: 0.52, y: 0.38), UnitPoint(x: 1, y: 0.18)]
+    ]
+    /// Quartieri liberi e quello conquistato (attorno alla Countach).
+    private static let freeAreas: [[UnitPoint]] = [
+        [UnitPoint(x: 0.04, y: 0.05), UnitPoint(x: 0.54, y: 0.05), UnitPoint(x: 0.51, y: 0.33),
+         UnitPoint(x: 0.04, y: 0.37)],
+        [UnitPoint(x: 0.59, y: 0.05), UnitPoint(x: 0.96, y: 0.05), UnitPoint(x: 0.96, y: 0.40),
+         UnitPoint(x: 0.57, y: 0.34)]
+    ]
+    private static let conquered: [UnitPoint] = [
+        UnitPoint(x: 0.08, y: 0.47), UnitPoint(x: 0.50, y: 0.43), UnitPoint(x: 0.56, y: 0.60),
+        UnitPoint(x: 0.50, y: 0.95), UnitPoint(x: 0.12, y: 0.92)
+    ]
+
+    var body: some View {
+        let size = Self.size
+        ZStack {
+            CSColor.group
+            ForEach(Self.sideStreets.indices, id: \.self) { i in
+                MapPolyline(points: Self.sideStreets[i]).stroke(CSColor.nested, lineWidth: 5)
+            }
+            ForEach(Self.mainStreets.indices, id: \.self) { i in
+                MapPolyline(points: Self.mainStreets[i])
+                    .stroke(CSColor.nested, style: StrokeStyle(lineWidth: 11, lineCap: .round, lineJoin: .round))
+            }
+            // Quartieri liberi: grigio chiaro come sulla mappa vera.
+            ForEach(Self.freeAreas.indices, id: \.self) { i in
+                MapPolyline(points: Self.freeAreas[i], closed: true).fill(CSColor.inkTertiary.opacity(0.06))
+                MapPolyline(points: Self.freeAreas[i], closed: true)
+                    .stroke(CSColor.inkTertiary.opacity(0.55), style: StrokeStyle(lineWidth: 1, dash: [4, 3]))
+            }
+            // Quartiere conquistato: il confine si disegna dopo i segnaposto, poi si riempie.
+            MapPolyline(points: Self.conquered, closed: true)
+                .fill(CSColor.ink.opacity(appear ? 0.10 : 0))
+                .animation(fade(delay: 0.9), value: appear)
+            MapPolyline(points: Self.conquered, closed: true)
+                .trim(from: 0, to: appear || reduceMotion ? 1 : 0)
+                .stroke(CSColor.ink, style: StrokeStyle(lineWidth: 2, lineJoin: .round))
+                .opacity(appear ? 1 : 0)
+                .animation(reduceMotion ? fade(delay: 0) : .easeOut(duration: 0.7).delay(0.35), value: appear)
+
+            ForEach(Array(OnboardingSamples.mapCars.enumerated()), id: \.element.id) { i, car in
+                pin(car)
+                    // Con Reduce Motion solo dissolvenza.
+                    .scaleEffect(appear || reduceMotion ? 1 : 0.6, anchor: .bottom)
+                    .opacity(appear ? 1 : 0)
+                    .animation(
+                        reduceMotion ? fade(delay: 0)
+                            : .spring(duration: 0.45, bounce: 0).delay(Double(i) * 0.06),
+                        value: appear
+                    )
+                    .position(x: car.at.x * size.width, y: car.at.y * size.height)
+            }
+        }
+        .frame(width: size.width, height: size.height)
+        .clipShape(.rect(cornerRadius: CSRadius.card, style: .continuous))
+        .overlay {
+            RoundedRectangle(cornerRadius: CSRadius.card, style: .continuous)
+                .strokeBorder(CSColor.hairline, lineWidth: 1)
+        }
+    }
+
+    /// Segnaposto come sulla mappa vera: disco neutro, auto del catalogo, anello di rarità.
+    private func pin(_ car: OnboardingSamples.MapCar) -> some View {
+        let info = OnboardingSamples.info(car.make, car.model, car.year)
+        return CatalogImageView(image: info?.image, bodyType: info?.bodyType ?? .berlina,
+                                maxPixel: OnboardingSamples.smallPixel, tint: CSColor.inkTertiary)
+            .padding(CSSpace.xxs)
+            // Riempie il disco: senza, l'immagine caricata si stringe al suo formato e il cerchio la taglia.
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .background(CSColor.hero)
+            .clipShape(.circle)
+            .padding(3)
+            .background(Circle().fill(car.rarity.color))
+            .frame(width: pinSide, height: pinSide)
+            .shadow(color: .black.opacity(0.25), radius: 4, y: 2)
+    }
+
+    private func fade(delay: Double) -> Animation { .easeOut(duration: 0.3).delay(reduceMotion ? 0 : delay) }
+}
+
+/// Spezzata (o poligono chiuso) in coordinate 0…1 del riquadro.
+private struct MapPolyline: Shape {
+    var points: [UnitPoint]
+    var closed = false
+    func path(in rect: CGRect) -> Path {
+        Path { path in
+            path.addLines(points.map { CGPoint(x: rect.minX + $0.x * rect.width, y: rect.minY + $0.y * rect.height) })
+            if closed { path.closeSubpath() }
+        }
     }
 }
 

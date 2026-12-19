@@ -394,7 +394,7 @@ private struct Metrics {
 /// L'inclinazione automatica e quella del giroscopio spostano il punto di riposo.
 @MainActor
 @Observable
-private final class CardTilt {
+final class CardTilt {
     /// Gradi oltre i quali il dito incontra resistenza.
     static let limit = 16.0
     /// Pixel di trascinamento per grado.

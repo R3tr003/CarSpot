@@ -18,6 +18,8 @@ struct RootShellView: View {
     /// Pannello aperto dal menu dell'avatar.
     @State private var accountSheet: AccountSheet?
     @State private var showCapture = Self.startsOnCapture
+    /// Fonti dei confini, dalla "i" sulla mappa.
+    @State private var showSources = false
     @State private var detent: PresentationDetent = Self.mediumDetent
     /// Carte del segnaposto (o gruppo) toccato sulla mappa; vuoto = pannello normale.
     @State private var spotIDs: [UUID] = []
@@ -33,7 +35,8 @@ struct RootShellView: View {
     @AppStorage(AppAppearance.storageKey) private var appearance = AppAppearance.dark
 
     /// Piccola: solo titolo + tab bar (come Flighty). Media: metà mappa. Alta: sotto l'isola.
-    private static let smallHeight: CGFloat = 200
+    /// Anche il margine della mappa (logo e Legal di Apple appena sopra il pannello piccolo).
+    static let smallHeight: CGFloat = 200
     private static let mediumFraction: CGFloat = 0.5
     private static let smallDetent = PresentationDetent.height(smallHeight)
     private static let mediumDetent = PresentationDetent.fraction(mediumFraction)
@@ -74,12 +77,27 @@ struct RootShellView: View {
         // quindi riceve tutti i tocchi fuori dal pannello.
         MapSlot(host: mapHost, isActive: true)
             .ignoresSafeArea()
-            // Tab Mappa: filtro di rarità sulla mappa, lasciando libero il pulsante posizione.
+            // Tab Mappa: filtro di rarità e fonti dei confini, a sinistra del pulsante posizione
+            // (UIKit, in `MapBackground`), che resta libero.
             .overlay(alignment: .top) {
                 if selection == .territory, spotIDs.isEmpty, communitySpots.isEmpty {
-                    MapRarityChips(rarity: $mapRarity)
-                        .padding(.trailing, CSSpace.lg + CSSize.minTap)
-                        .padding(.top, CSSpace.xs)
+                    HStack(spacing: CSSpace.sm) {
+                        MapRarityMenu(rarity: $mapRarity)
+                        Spacer(minLength: 0)
+                        Button { showSources = true } label: {
+                            Image(systemName: "info")
+                                .font(CSFont.body(16).weight(.semibold))
+                                .foregroundStyle(CSColor.ink)
+                                .frame(width: CSSize.minTap, height: CSSize.minTap)
+                                .glassEffect(.regular.interactive(), in: .circle)
+                                .contentShape(.circle)
+                        }
+                        .buttonStyle(CSPressStyle())
+                        .accessibilityLabel("Fonti dei dati")
+                    }
+                    .padding(.leading, CSSpace.lg)
+                    .padding(.trailing, CSSpace.lg + CSSize.minTap + CSSpace.sm)
+                    .padding(.top, CSSpace.xs)
                 }
             }
             .background { MapPinsFeed(host: mapHost, rarity: mapRarity) }
@@ -133,19 +151,23 @@ struct RootShellView: View {
         TabView(selection: tabSelection) {
             Tab("Oggi", systemImage: "sun.max.fill", value: .today) {
                 TodayView().background(CSColor.panel)
+                    .coversUnderTabBar(isSmall)
             }
             Tab("Garage", systemImage: "car.fill", value: .collection) {
                 CollectionView(onCapture: { showCapture = true }).background(CSColor.panel)
+                    .coversUnderTabBar(isSmall)
             }
             Tab("Mappa", systemImage: "map.fill", value: .territory) {
                 TerritoryView(host: mapHost, rarity: $mapRarity, onCapture: { showCapture = true })
                     .background(CSColor.panel)
+                    .coversUnderTabBar(isSmall)
             }
             // Il cerchio camera a destra è una tab vera (la cronologia degli scatti); toccarla
             // apre anche la fotocamera a tutto schermo, che non sta in un pannello ridimensionabile.
             Tab("Cattura", systemImage: "camera.viewfinder", value: .capture, role: .search) {
                 CaptureHistoryView(onShoot: { showCapture = true }, isCameraPresented: showCapture)
                     .background(CSColor.panel)
+                    .coversUnderTabBar(isSmall)
             }
         }
         .tabBarMinimizeBehavior(.onScrollDown)
@@ -230,6 +252,21 @@ struct RootShellView: View {
             .presentationDragIndicator(.visible)
             .preferredColorScheme(appearance.colorScheme)
         }
+        .sheet(isPresented: $showSources) {
+            NavigationStack {
+                DataSourcesView()
+                    .toolbar {
+                        ToolbarItem(placement: .topBarTrailing) {
+                            Button { showSources = false } label: { Image(systemName: "xmark") }
+                                .accessibilityLabel("Chiudi")
+                        }
+                    }
+            }
+            .tint(CSColor.accent)
+            .presentationDetents([.medium, .large])
+            .presentationDragIndicator(.visible)
+            .preferredColorScheme(appearance.colorScheme)
+        }
         .fullScreenCover(isPresented: $showCapture) {
             // La camera resta scura in entrambi i temi.
             CaptureView()
@@ -237,6 +274,9 @@ struct RootShellView: View {
         }
         .levelUpCelebration(paused: showCapture || accountSheet != nil || isLocked)
     }
+
+    /// Pannello piccolo: il contenuto sotto la tab bar non deve trasparire dal vetro.
+    private var isSmall: Bool { detent == Self.smallDetent }
 
     private func closeSpot() {
         withAnimation(Self.spotAnimation(reduceMotion: reduceMotion)) {
@@ -291,3 +331,28 @@ struct RootShellView: View {
         .preferredColorScheme(.dark)
         .modelContainer(for: [StoredCard.self, PlayerProfile.self], inMemory: true)
 }
+
+private extension View {
+    /// Col pannello piccolo copre col fondo del pannello la fascia della tab bar: sotto il vetro,
+    /// e fra la barra e il bordo, spuntava la scheda sottostante. Alle altre altezze nulla cambia.
+    func coversUnderTabBar(_ covered: Bool) -> some View {
+        overlay(alignment: .bottom) {
+            if covered {
+                GeometryReader { proxy in
+                    let inset = proxy.safeAreaInsets.bottom
+                    // Fascia misurata dal bordo del pannello, che sia o no già area sicura.
+                    CSColor.panel
+                        .frame(height: max(tabBarCover, inset))
+                        .frame(maxHeight: .infinity, alignment: .bottom)
+                        .offset(y: inset)
+                }
+                .allowsHitTesting(false)
+                .accessibilityHidden(true)
+            }
+        }
+    }
+}
+
+/// Dal bordo del pannello alla cima della tab bar (misurata sul simulatore, iPhone 17 Pro):
+/// meno di `CSSize.tabBarHeight`, che taglierebbe il selettore della tab Mappa sopra la barra.
+private let tabBarCover: CGFloat = 80
