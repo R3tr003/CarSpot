@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
 """Carica su Supabase i dati grezzi di `raw/` e costruisce i quartieri di ogni città.
 
-Per città: `import_neighborhood_raw` (righe grezze) poi `build_neighborhoods` (sceglie la fonte
-e scrive `public.neighborhoods`). Le funzioni sono riservate alla service role: la chiave si
-legge da SUPABASE_SERVICE_ROLE_KEY, mai da file del repo.
+Per città: `import_neighborhood_raw` (righe grezze: OSM da fetch.py, frazioni e isole da
+fetch_places.py, confini ufficiali da official.py) poi `build_neighborhoods` (scrive
+`public.neighborhoods`). Le funzioni sono riservate alla service role: la chiave si legge da
+SUPABASE_SERVICE_ROLE_KEY, mai da file del repo.
 
 Uso: SUPABASE_SERVICE_ROLE_KEY=... python3 load.py [--dry-run] [slug ...]
 """
@@ -53,6 +54,29 @@ def rows(data: dict) -> list[dict]:
     return out
 
 
+def place_rows(slug: str) -> list[dict]:
+    """Frazioni, paesi e centro del capoluogo (raw/places, place=town|village|city) → punti."""
+    f = RAW / "places" / f"{slug}.json"
+    if not f.exists():
+        return []
+    out = []
+    for e in json.loads(f.read_text())["elements"]:
+        name = e.get("tags", {}).get("name")
+        if e["type"] != "node" or e["tags"].get("place") not in ("town", "village", "city") or not name:
+            continue
+        p = e
+        out.append({"kind": "point", "place": e["tags"]["place"], "name": name,
+                    "ref": f"osm:{e['type']}/{e['id']}",
+                    "geometry": {"type": "Point", "coordinates": [round(p["lon"], 5), round(p["lat"], 5)]}})
+    return out
+
+
+def official_rows(slug: str) -> list[dict]:
+    f = RAW / "ufficiale" / f"{slug}.json"
+    return json.loads(f.read_text())["rows"] if f.exists() else []
+
+
+
 def rpc(name: str, body: dict, key: str) -> object:
     headers = {"apikey": key}
     # Chiave vecchia (JWT service_role) anche come Bearer; quella nuova (sb_secret_…) solo apikey.
@@ -76,7 +100,7 @@ def main() -> None:
     for f in files:
         data = json.loads(f.read_text())
         city = data["capital"]["name"]
-        city_rows = rows(data)
+        city_rows = rows(data) + place_rows(f.stem) + official_rows(f.stem)
         kinds = {}
         for r in city_rows:
             kinds[r["kind"]] = kinds.get(r["kind"], 0) + 1

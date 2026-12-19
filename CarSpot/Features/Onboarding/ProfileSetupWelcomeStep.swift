@@ -18,7 +18,7 @@ struct ProfileSetupWelcomeStep: View {
         Item(icon: "square.grid.2x2.fill", title: "Colleziona",
              caption: "Ogni auto diventa una carta con la sua rarità, da Comune a Leggendaria."),
         Item(icon: "map.fill", title: "Conquista la zona",
-             caption: "Sfide del giorno, punti esperienza e classifiche del tuo quartiere.")
+             caption: "Sfide del giorno, punti esperienza e i quartieri della tua città sulla mappa.")
     ]
 
     var body: some View {

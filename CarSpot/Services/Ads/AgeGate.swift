@@ -4,8 +4,10 @@ import Foundation
 /// decide come trattare gli annunci. Sconosciuto = minore: annunci non personalizzati e
 /// niente richiesta di tracciamento (fail-closed).
 enum AgeGate {
-    /// Chiave di `@AppStorage` (Int; 0 = non indicato).
-    static let birthYearKey = "birthYear"
+    /// Chiave senza account delle versioni precedenti.
+    static let legacyKey = "birthYear"
+    /// Chiave di `@AppStorage` dell'account (Int; 0 = non indicato).
+    static func birthYearKey(for userId: String?) -> String { UserDefaults.accountKey(legacyKey, userId) }
     /// Maggiore età per annunci personalizzati e tracciamento.
     static let adultAge = 18
 
@@ -25,5 +27,8 @@ enum AgeGate {
         (age(birthYear: birthYear, now: now, calendar: calendar) ?? 0) >= adultAge
     }
 
-    static var storedBirthYear: Int { UserDefaults.standard.integer(forKey: birthYearKey) }
+    /// Anno dell'account attuale: chi non l'ha indicato parte da 0 (minore).
+    @MainActor static var storedBirthYear: Int {
+        UserDefaults.standard.integer(forKey: birthYearKey(for: AppServices.auth.state.userId))
+    }
 }

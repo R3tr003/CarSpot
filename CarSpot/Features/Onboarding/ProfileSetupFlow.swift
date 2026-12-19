@@ -16,7 +16,7 @@ struct ProfileSetupFlow: View {
     @State private var errorMessage: String?
     @State private var firstName: String
     @State private var lastName: String
-    @AppStorage(AgeGate.birthYearKey) private var storedBirthYear = 0
+    @AppStorage(AgeGate.birthYearKey(for: AppServices.auth.state.userId)) private var storedBirthYear = 0
     @State private var birthYear = AgeGate.storedBirthYear > 0 ? AgeGate.storedBirthYear : ProfileSetupBirthYearStep.defaultYear()
     @FocusState private var nameFocused: Bool
     @FocusState private var realNameFocus: RealNameField?

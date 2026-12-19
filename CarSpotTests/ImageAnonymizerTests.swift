@@ -63,13 +63,39 @@ struct ImageAnonymizerTests {
 
     // MARK: looksLikePlate
 
-    @Test(arguments: ["AB123CD", "AB 123 CD", "MI 123456", "MI123456", "1234ABC", "B1234"])
+    @Test(arguments: [
+        "AB123CD", "AB 123 CD", "MI 123456", "MI123456", "1234ABC", "B1234",
+        "AB-123-CD", "B-MW 1234", "M·AB 1234", "S-PQ 12", "AB 123 CD MI", "AB 123 CD 19 RM",
+        "ab123cd", "AB123CD45E",
+    ])
     func plateLikeTextIsDetected(_ text: String) {
         #expect(ImageAnonymizer.looksLikePlate(text))
     }
 
-    @Test(arguments: ["FERRARI", "CARSPOT", "ABCDEFGH", "AB12", "AB123CD45E", "ab123cd", "AB-123-CD", "", "12 34"])
+    @Test(arguments: ["FERRARI", "CARSPOT", "ABCDEFGH", "AB12", "", "12 34", "- · -"])
     func nonPlateTextIsIgnored(_ text: String) {
         #expect(!ImageAnonymizer.looksLikePlate(text))
+    }
+
+    // MARK: plateRegions
+
+    private static let topLine = CGRect(x: 0.4, y: 0.45, width: 0.1, height: 0.04)
+    private static let bottomLine = CGRect(x: 0.4, y: 0.40, width: 0.1, height: 0.04)
+    private static let farAway = CGRect(x: 0.4, y: 0.05, width: 0.1, height: 0.04)
+
+    @Test func anyOCRCandidateCanMarkThePlate() {
+        let regions = ImageAnonymizer.plateRegions(in: [(["ABIZBCD", "AB123CD"], Self.topLine)])
+        #expect(regions.count == 1)
+    }
+
+    @Test(arguments: [("AB", "1234"), ("AB", "12345"), ("AB 123", "CD")])
+    func nearbyFragmentsAreBothBlurred(_ first: String, _ second: String) {
+        let regions = ImageAnonymizer.plateRegions(in: [([first], Self.topLine), ([second], Self.bottomLine)])
+        #expect(regions.count == 2)
+    }
+
+    @Test func distantFragmentsAreNotJoined() {
+        let regions = ImageAnonymizer.plateRegions(in: [(["AB"], Self.topLine), (["1234"], Self.farAway)])
+        #expect(regions.isEmpty)
     }
 }

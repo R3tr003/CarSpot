@@ -3,7 +3,6 @@ import StoreKit
 import SwiftUI
 import Observation
 import RevenueCat
-import RevenueCatUI
 import os
 
 private let proLog = Logger(subsystem: "com.carspot.andrea.app", category: "pro")
@@ -76,6 +75,7 @@ final class StorePro: ProService {
     private func applyIdentity() async {
         guard usesRevenueCat, userId != identifiedUserId else { return }
         let target = userId
+        let previous = identifiedUserId
         identifiedUserId = target
         do {
             if let target {
@@ -86,79 +86,58 @@ final class StorePro: ProService {
                 revenueCatPro = false
             }
         } catch {
+            identifiedUserId = previous  // così il prossimo `identify` ritenta
             proLog.error("RevenueCat login/logout: \(error.localizedDescription, privacy: .public)")
         }
         await refresh()
     }
 
     func presentPaywall(source: String) {
-        guard !isPro, paywall == nil, Self.topController() != nil else { return }
+        guard !isPro, paywall == nil, let top = Self.topController() else { return }
         if source == "launch" {
             guard !launchPaywallShown else { return }
             launchPaywallShown = true
         }
-        Task { await showPaywall(source: source) }
-    }
-
-    /// Paywall di RevenueCat (si modifica dal pannello, A/B test) se l'offering ne ha uno;
-    /// altrimenti, o senza rete, il nostro `ProPaywallView`.
-    private func showPaywall(source: String) async {
-        // Placement = da dove si apre ("launch", "capture_limit"…): dal pannello (Targeting) ogni
-        // punto può avere la sua offerta; senza regole vale l'offering corrente.
-        let offerings = usesRevenueCat ? try? await Purchases.shared.offerings() : nil
-        let offering = offerings?.currentOffering(forPlacement: source) ?? offerings?.current
-        guard let top = Self.topController(), paywall == nil else { return }
         let close: () -> Void = { [weak self] in self?.paywall?.dismiss(animated: true) }
-        let content: AnyView
-        if let offering, offering.hasPaywall {
-            content = AnyView(
-                PaywallView(offering: offering, displayCloseButton: true)
-                    .onPurchaseCompleted { [weak self] info in
-                        self?.revenueCatPro = info.entitlements[AppConfig.proEntitlement]?.isActive == true
-                        AppServices.analytics.track(.purchaseResult(product: "rc_paywall", result: "purchased"))
-                        Task { await self?.refresh() }
-                    }
-                    .onRestoreCompleted { [weak self] info in
-                        self?.revenueCatPro = info.entitlements[AppConfig.proEntitlement]?.isActive == true
-                        Task { await self?.refresh() }
-                    }
-                    .onRequestedDismissal(close)
-                    .onDisappear { [weak self] in
-                        AppServices.analytics.track(.paywallClosed(source: source, purchased: self?.isPro == true))
-                    }
-            )
-        } else {
-            content = AnyView(ProPaywallView(source: source, store: self, onClose: close))
-        }
+        let content = ProPaywallView(source: source, store: self, onClose: close)
         let host = UIHostingController(rootView: content.tint(CSColor.accent))
         host.modalPresentationStyle = .pageSheet
         host.overrideUserInterfaceStyle = top.traitCollection.userInterfaceStyle
         paywall = host
         top.present(host, animated: true)
         AppServices.analytics.track(.paywallShown(source: source))
+        // Il paywall è nostro: senza questa chiamata RevenueCat non ne conta le aperture.
+        if usesRevenueCat, Purchases.isConfigured {
+            Purchases.shared.trackCustomPaywallImpression(.init(paywallId: "pro_compare"))
+        }
     }
 
     // MARK: - Acquisto
 
     /// Piani da mostrare, annuale prima. Con RevenueCat: i pacchetti dell'offering corrente
     /// (Test Store in Debug); senza: i prodotti StoreKit di `AppConfig.proProductIDs`.
-    func plans() async -> [StoreProduct] {
-        var products: [StoreProduct] = []
+    func plans() async -> [ProPlan] {
+        var plans: [ProPlan] = []
         do {
             if usesRevenueCat {
-                products = try await Purchases.shared.offerings().current?.availablePackages.map(\.storeProduct) ?? []
+                guard Purchases.isConfigured else { return [] }
+                for package in try await Purchases.shared.offerings().current?.availablePackages ?? [] {
+                    let product = package.storeProduct
+                    plans.append(ProPlan(product: product, package: package, trial: await freeTrial(of: product)))
+                }
             } else {
-                products = try await StoreKit.Product.products(for: AppConfig.proProductIDs)
-                    .map { StoreProduct(sk2Product: $0) }
+                for sk2 in try await StoreKit.Product.products(for: AppConfig.proProductIDs) {
+                    let product = StoreProduct(sk2Product: sk2)
+                    plans.append(ProPlan(product: product, package: nil, trial: await freeTrial(of: product)))
+                }
             }
         } catch {
             proLog.error("Piani Pro non caricati: \(error.localizedDescription, privacy: .public)")
         }
-        return products.sorted { lhs, _ in lhs.subscriptionPeriod?.unit == .year }
+        return plans.filter(\.isYearly) + plans.filter { !$0.isYearly }
     }
 
-    /// Prova gratuita del piano, solo se l'utente ha ancora diritto (una per gruppo di abbonamenti).
-    func freeTrial(of product: StoreProduct) async -> RevenueCat.SubscriptionPeriod? {
+    private func freeTrial(of product: StoreProduct) async -> RevenueCat.SubscriptionPeriod? {
         guard let intro = product.introductoryDiscount, intro.paymentMode == .freeTrial else { return nil }
         let eligible: Bool
         if usesRevenueCat {
@@ -169,36 +148,40 @@ final class StorePro: ProService {
         return eligible ? intro.subscriptionPeriod : nil
     }
 
-    /// `true` se ora l'utente è Pro.
-    func purchase(_ product: StoreProduct) async -> Bool {
-        let result: String
+    /// Al ritorno `isPro` è aggiornato. Guardarlo prima dell'esito: Apple può aver incassato anche se
+    /// RevenueCat non ha risposto, e in quel caso `refresh` trova l'abbonamento in StoreKit.
+    func purchase(_ plan: ProPlan) async -> ProPurchaseResult {
+        let result: ProPurchaseResult
         do {
-            if usesRevenueCat {
-                let data = try await Purchases.shared.purchase(product: product)
+            if let package = plan.package {
+                let data = try await Purchases.shared.purchase(package: package)
                 revenueCatPro = data.customerInfo.entitlements[AppConfig.proEntitlement]?.isActive == true
-                result = data.userCancelled ? "cancelled" : "purchased"
-            } else if let sk2 = product.sk2Product {
+                result = data.userCancelled ? .cancelled : .purchased
+            } else if let sk2 = plan.product.sk2Product {
                 switch try await sk2.purchase() {
                 case .success(let verification):
                     if case .verified(let transaction) = verification { await transaction.finish() }
-                    result = "purchased"
-                case .userCancelled: result = "cancelled"
-                case .pending: result = "pending"
-                @unknown default: result = "failed"
+                    result = .purchased
+                case .userCancelled: result = .cancelled
+                case .pending: result = .pending
+                @unknown default: result = .failed
                 }
             } else {
-                result = "failed"
+                result = .failed
             }
         } catch {
-            proLog.error("Acquisto Pro non riuscito: \(error.localizedDescription, privacy: .public)")
-            result = "failed"
+            result = ProPurchaseResult(error: error)
+            if result != .cancelled {
+                proLog.error("Acquisto Pro non riuscito: \(error.localizedDescription, privacy: .public)")
+            }
         }
-        AppServices.analytics.track(.purchaseResult(product: product.productIdentifier, result: result))
+        AppServices.analytics.track(.purchaseResult(product: plan.id, result: result.rawValue))
         await refresh()
-        return isPro
+        return result
     }
 
-    func restore() async -> Bool {
+    /// `false` = nessun abbonamento; lancia se non si è potuto controllare (es. offline).
+    func restore() async throws -> Bool {
         do {
             if usesRevenueCat {
                 let info = try await Purchases.shared.restorePurchases()
@@ -208,6 +191,8 @@ final class StorePro: ProService {
             }
         } catch {
             proLog.error("Ripristino non riuscito: \(error.localizedDescription, privacy: .public)")
+            await refresh()
+            if !isPro { throw error }
         }
         await refresh()
         if isPro { AppServices.analytics.track(.purchaseResult(product: "restore", result: "restored")) }

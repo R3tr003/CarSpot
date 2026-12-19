@@ -10,6 +10,7 @@
 
 import { timingSafeEqual } from "jsr:@std/crypto@1.0.4/timing-safe-equal";
 import { createClient } from "jsr:@supabase/supabase-js@2.49.4";
+import { accessFrom, type AccessEvent } from "./access.ts";
 
 const AUTH = Deno.env.get("REVENUECAT_WEBHOOK_AUTH") ?? "";
 const admin = createClient(
@@ -26,14 +27,12 @@ const PRO_PRODUCTS = new Set([
 const PRO_ENTITLEMENT = "car_spot_pro";
 const CLERK_ID = /^user_[A-Za-z0-9]+$/;
 
-interface RevenueCatEvent {
-  type?: string;
+interface RevenueCatEvent extends AccessEvent {
   app_user_id?: string | null;
   product_id?: string | null;
   new_product_id?: string | null;
   entitlement_ids?: string[] | null;
   original_transaction_id?: string | null;
-  expiration_at_ms?: number | null;
   event_timestamp_ms?: number;
   environment?: string;
   transferred_from?: string[] | null;
@@ -73,10 +72,9 @@ Deno.serve(async (req) => {
       return json({ ignored: type }, 200);
     }
 
-    // Accesso fino alla scadenza: anche dopo CANCELLATION (non rinnova) e BILLING_ISSUE (grazia).
-    // Lo toglie solo EXPIRATION. Una pausa non arriva qui come scadenza, quindi non revoca.
-    const expires = typeof event.expiration_at_ms === "number" ? event.expiration_at_ms : null;
-    const active = type !== "EXPIRATION" && (expires === null || expires > Date.now());
+    const access = accessFrom(event, Date.now());
+    if (!access) return json({ ignored: type }, 200);
+    const { active, expires } = access;
 
     const { data, error } = await admin.rpc("apply_pro_subscription", {
       p_user_id: userId,

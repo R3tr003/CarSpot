@@ -45,6 +45,8 @@ final class SyncService {
 
     @ObservationIgnored private let container: ModelContainer
     @ObservationIgnored private let store: (any CloudStore)?
+    /// Cursori del pull e impostazioni per account (nei test una suite a parte).
+    @ObservationIgnored private let defaults: UserDefaults
 
     @ObservationIgnored private var isSyncing = false
     @ObservationIgnored private var isPushing = false
@@ -59,9 +61,21 @@ final class SyncService {
     @ObservationIgnored private var photosInFlight: Set<UUID> = []
     @ObservationIgnored private var activeDownloads = 0
 
-    init(container: ModelContainer, store: (any CloudStore)?) {
+    init(container: ModelContainer, store: (any CloudStore)?, defaults: UserDefaults = .standard) {
         self.container = container
         self.store = store
+        self.defaults = defaults
+        adoptLegacySettings()
+    }
+
+    /// Qui, prima di ogni `signedIn` (che può cambiare `ownerId`): le impostazioni senza account
+    /// passano al proprietario dei dati locali, e solo a lui.
+    private func adoptLegacySettings() {
+        guard let profiles = try? context.fetch(FetchDescriptor<PlayerProfile>()) else { return }
+        let owner = profiles.first?.ownerId ?? ""
+        for key in CommunitySharing.legacyKeys + [AgeGate.legacyKey] {
+            defaults.adoptLegacyValue(key, owner: owner)
+        }
     }
 
     private var context: ModelContext { container.mainContext }
@@ -80,8 +94,8 @@ final class SyncService {
         if profile.ownerId != userId || !foreign.isEmpty {
             Self.log.notice("Dati locali di un altro owner: azzero prima del pull")
             // Cursori vecchi non valgono più: la cache locale riparte vuota.
-            Self.clearCursor(for: profile.ownerId)
-            Self.clearCursor(for: userId)
+            clearCursor(for: profile.ownerId)
+            clearCursor(for: userId)
             foreign.forEach { context.delete($0) }
             profile.resetForOwner(userId)
             try? context.save()
@@ -92,7 +106,7 @@ final class SyncService {
     /// Logout esplicito: via carte e progressi locali (restano nel cloud).
     func signedOutExplicitly() {
         guard store != nil else { return }
-        if let userId { Self.clearCursor(for: userId) }
+        if let userId { clearCursor(for: userId) }
         try? context.delete(model: StoredCard.self)
         PlayerStore.profile(context).resetForOwner("")
         try? context.save()
@@ -262,7 +276,8 @@ final class SyncService {
     /// Accende o spegne la condivisione; spegnendo, le celle si tolgono dal server ora
     /// (o al prossimo sync se offline).
     func setCommunitySharing(_ on: Bool) async {
-        CommunitySharing.setEnabled(on)
+        guard let userId else { return }
+        CommunitySharing.setEnabled(on, userId: userId, defaults: defaults)
         if !on { await pushPending() }
     }
 
@@ -303,10 +318,12 @@ final class SyncService {
     /// Un giro su carte e riscatti in attesa. `false` al primo errore (si ritenta al prossimo sync).
     private func pushOnce(store: any CloudStore, userId: String) async -> Bool {
         // Condivisione spenta: prima si tolgono le celle dal server, poi si manda il resto.
-        if CommunitySharing.needsServerClear() {
+        if CommunitySharing.needsServerClear(userId: userId, defaults: defaults) {
             do {
                 try await store.stopCommunitySharing()
-                CommunitySharing.serverCleared()
+                // Account cambiato durante la richiesta: resta in coda per chi l'ha chiesto.
+                guard self.userId == userId else { return false }
+                CommunitySharing.serverCleared(userId: userId, defaults: defaults)
             } catch {
                 AppServices.errors.record(error, area: .sync, step: "community_stop")
                 return false
@@ -329,7 +346,7 @@ final class SyncService {
         let area = card.spottedArea, capturedAt = card.capturedAt, isRepeat = card.isRepeat
         // Solo il centro della cella e solo se l'utente condivide: la coordinata resta qui.
         let cell = CommunitySharing.cell(latitude: card.latitude, longitude: card.longitude,
-                                         capturedAt: capturedAt)
+                                         capturedAt: capturedAt, userId: userId, defaults: defaults)
 
         do {
             if photoPath == nil, let photo {
@@ -428,7 +445,7 @@ final class SyncService {
         let allCards = (try? context.fetch(FetchDescriptor<StoredCard>())) ?? []
         var known = Set(allCards.map(\.id))
         // Senza carte locali il cursore non ha senso: pull completo.
-        var cursor = allCards.isEmpty ? nil : Self.cursor(for: userId)
+        var cursor = allCards.isEmpty ? nil : self.cursor(for: userId)
         let start = cursor.map { $0.addingTimeInterval(-Self.cursorOverlap) }
         var offset = 0
         var inserted = 0
@@ -447,7 +464,7 @@ final class SyncService {
 
             if let newest = page.compactMap(\.createdAt).max(), newest > (cursor ?? .distantPast) {
                 cursor = newest
-                Self.setCursor(newest, for: userId)
+                setCursor(newest, for: userId)
             }
             if page.count < Self.pageSize { break }
             offset += Self.pageSize
@@ -580,18 +597,18 @@ final class SyncService {
     }
 
     // Cursore del pull per utente (max `created_at` visto).
-    private static func cursorKey(_ userId: String) -> String { "sync.cursor.\(userId)" }
+    private func cursorKey(_ userId: String) -> String { "sync.cursor.\(userId)" }
 
-    private static func cursor(for userId: String) -> Date? {
-        UserDefaults.standard.object(forKey: cursorKey(userId)) as? Date
+    private func cursor(for userId: String) -> Date? {
+        defaults.object(forKey: cursorKey(userId)) as? Date
     }
 
-    private static func setCursor(_ date: Date, for userId: String) {
-        UserDefaults.standard.set(date, forKey: cursorKey(userId))
+    private func setCursor(_ date: Date, for userId: String) {
+        defaults.set(date, forKey: cursorKey(userId))
     }
 
-    private static func clearCursor(for userId: String) {
+    private func clearCursor(for userId: String) {
         guard !userId.isEmpty else { return }
-        UserDefaults.standard.removeObject(forKey: cursorKey(userId))
+        defaults.removeObject(forKey: cursorKey(userId))
     }
 }

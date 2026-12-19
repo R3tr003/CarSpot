@@ -72,13 +72,16 @@ Tetto di classificazione per età (adulti: quello di AdMob, aperto; 13–17: T; 
 sconosciuta: G); le categorie bloccate su AdMob valgono per tutti. Raccolta posizione dell'SDK spenta.
 
 ## CarSpot Pro e limiti (dal 2026-11-13; RevenueCat, Superwall scartato dall'utente lo stesso giorno)
-Paywall: quello di **RevenueCat** (RevenueCatUI `PaywallView`, `pw3df40f54694848fa` sull'offering
-`default`, modificabile da pannello/MCP) quando l'offering ne ha uno; altrimenti o offline il nativo
-`ProPaywallView`. L'offering si sceglie per placement (= `source`: `launch`, `capture_limit`,
-`capture_gauge`, `settings`) con le regole di Targeting. "Gestisci abbonamento" = Customer Center.
-`AppServices.pro: ProService` → `StorePro` (RevenueCat con la chiave `appl_…` in `AppConfig`,
-altrimenti StoreKit diretto per le prove). Paywall **nativo** `Features/Pro/ProPaywallView` (foglio
-dal controller più in alto, X a sinistra), a ogni apertura a chi non è Pro e da Cattura/Impostazioni.
+Paywall: uno solo, **nativo** (`Features/Pro/ProPaywallView`, decisione utente 2026-12-16: confronto
+Gratis/Pro; quello ospitato da RevenueCat non si usa più). Foglio dal controller più in alto, X a
+sinistra, a ogni apertura a chi non è Pro e da Cattura/Impostazioni. Piani (`ProPlan`), prezzi e prova
+vengono dall'offering corrente `default`; si compra il `Package`, così il ricavo resta legato
+all'offering, e `trackCustomPaywallImpression` ("pro_compare") conta le aperture su RevenueCat.
+Prezzi decisi: 2,99 €/mese, 19,99 €/anno con 7 giorni gratis solo sull'annuale (Test Store solo in USD).
+"Gestisci abbonamento" = Customer Center. `AppServices.pro: ProService` → `StorePro` (RevenueCat;
+StoreKit diretto solo senza chiave).
+Per vendere davvero mancano: Apple Developer Program, i due prodotti su App Store Connect con la prova
+sull'annuale, e in RevenueCat → CarSpot iOS la chiave App Store Connect API e la In-App Purchase key.
 Pro = entitlement `car_spot_pro` di RevenueCat oppure abbonamento StoreKit attivo (`AppConfig.proProductIDs`).
 Prove: in Debug la chiave Test Store di RevenueCat (progetto `proj171d640d`, prodotti `monthly`/`yearly`, offering `default`); `Config/CarSpot.storekit` serve solo senza RevenueCat; `-pro YES` (DEBUG). Pro = niente annunci e limiti
 ×5. Limiti in `Services/Pro/CaptureQuota` (5/giorno, 25/settimana di calendario; contano le catture

@@ -33,7 +33,11 @@
           "familyShareable" : false,
           "groupNumber" : 1,
           "internalID" : "6755000001",
-          "introductoryOffer" : null,
+          "introductoryOffer" : {
+            "internalID" : "6755000003",
+            "paymentMode" : "free",
+            "subscriptionPeriod" : "P1W"
+          },
           "localizations" : [
             {
               "description" : "5× catture e niente annunci",

@@ -11,7 +11,7 @@ struct CommunityMapView: View {
     let ownAreas: [String]
 
     @Environment(SyncService.self) private var sync: SyncService?
-    @AppStorage(CommunitySharing.enabledKey) private var sharing = false
+    @AppStorage(CommunitySharing.enabledKey(for: AppServices.auth.state.userId)) private var sharing = false
     @State private var bounds: Bounds?
     @State private var spots: [CommunitySpot] = []
     @State private var areas: [CommunityArea] = []
@@ -33,11 +33,11 @@ struct CommunityMapView: View {
     private struct Bounds: Equatable {
         let minLat, minLon, maxLat, maxLon: Double
 
+        /// Arrotondato alla griglia di ~5 km: la mappa parte centrata sull'utente, il riquadro
+        /// esatto al server ne rivelerebbe la posizione.
         init(_ region: MKCoordinateRegion) {
-            minLat = region.center.latitude - region.span.latitudeDelta / 2
-            maxLat = region.center.latitude + region.span.latitudeDelta / 2
-            minLon = region.center.longitude - region.span.longitudeDelta / 2
-            maxLon = region.center.longitude + region.span.longitudeDelta / 2
+            let box = MapBox(region).snapped
+            (minLat, minLon, maxLat, maxLon) = (box.minLat, box.minLon, box.maxLat, box.maxLon)
         }
 
         var isTooWide: Bool { maxLat - minLat > CommunityMapView.maxSpan || maxLon - minLon > CommunityMapView.maxSpan }
@@ -145,7 +145,7 @@ struct CommunityMapView: View {
     }
 
     private func setSharing(_ on: Bool) {
-        if let sync { Task { await sync.setCommunitySharing(on) } } else { CommunitySharing.setEnabled(on) }
+        if let sync { Task { await sync.setCommunitySharing(on) } } else { CommunitySharing.setEnabled(on, userId: AppServices.auth.state.userId) }
         sharing = on
         AppServices.analytics.track(.settingChanged(setting: "community_sharing", value: on ? "on" : "off", origin: "map"))
     }

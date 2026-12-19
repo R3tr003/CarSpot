@@ -62,7 +62,7 @@ enum AppConfig {
     static let revenueCatAPIKey = "appl_xZnASMjomIyXztxIjOjTiKxMVVY"
     #endif
     static let proEntitlement = "car_spot_pro"
-    /// Pagine legali (anche nel paywall RevenueCat): richieste da Apple accanto a ogni acquisto.
+    /// Pagine legali del paywall: richieste da Apple accanto a ogni acquisto.
     static let termsURL = URL(string: "https://carspot-eu.com/termini.html")!
     static let privacyURL = URL(string: "https://carspot-eu.com/privacy.html")!
     /// Abbonamenti Pro (stesso gruppo): uguali in App Store Connect, RevenueCat e `Config/CarSpot.storekit`.

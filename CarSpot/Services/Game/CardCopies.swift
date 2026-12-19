@@ -36,12 +36,23 @@ enum CardCopies {
                                 among existing: [(make: String, model: String, area: String, capturedAt: Date)]) -> Bool {
         let target = key(make: make, model: model)
         let place = normalized(area)
+        // Zona sconosciuta: non si può dire che il posto sia lo stesso (come il trigger).
+        guard !place.isEmpty else { return false }
         return existing.contains {
             $0.capturedAt < capturedAt
                 && capturedAt.timeIntervalSince($0.capturedAt) <= repeatWindow
                 && normalized($0.area) == place
                 && key(make: $0.make, model: $0.model) == target
         }
+    }
+
+    /// Carte premiate al massimo in 24 ore; oltre, la carta si salva con 0 PE.
+    static let dailyRewardLimit = 50
+
+    /// Gemella del trigger server `private.rate_card`, dove decide il server.
+    // shortcut: conta anche i doppioni da 0 PE e usa l'ora del telefono; il pull del profilo riallinea i punti.
+    static func isOverDailyLimit(capturedAt: Date, among captured: [Date]) -> Bool {
+        captured.filter { $0 <= capturedAt && capturedAt.timeIntervalSince($0) < 86_400 }.count >= dailyRewardLimit
     }
 
     /// Quante carte dello stesso modello ci sono in `among`.

@@ -50,15 +50,20 @@ struct CommunityCellTests {
         let defaults = try #require(UserDefaults(suiteName: "CommunityCellTests"))
         defaults.removePersistentDomain(forName: "CommunityCellTests")
         let before = Date.now.addingTimeInterval(-60)
-        #expect(CommunitySharing.cell(latitude: 45, longitude: 7, capturedAt: .now, defaults: defaults) == nil)
+        let later = Date.now.addingTimeInterval(60)
+        func cell(_ date: Date, _ user: String) -> SpotCoordinate? {
+            CommunitySharing.cell(latitude: 45, longitude: 7, capturedAt: date, userId: user, defaults: defaults)
+        }
+        #expect(cell(later, "a") == nil)
 
-        CommunitySharing.setEnabled(true, defaults: defaults)
-        #expect(CommunitySharing.cell(latitude: 45, longitude: 7, capturedAt: before, defaults: defaults) == nil)
-        #expect(CommunitySharing.cell(latitude: 45, longitude: 7, capturedAt: .now.addingTimeInterval(1),
-                                      defaults: defaults) != nil)
+        CommunitySharing.setEnabled(true, userId: "a", defaults: defaults)
+        #expect(cell(before, "a") == nil)
+        #expect(cell(later, "a") != nil)
+        #expect(cell(later, "b") == nil)
 
-        CommunitySharing.setEnabled(false, defaults: defaults)
-        #expect(CommunitySharing.needsServerClear(defaults))
-        #expect(CommunitySharing.cell(latitude: 45, longitude: 7, capturedAt: .now, defaults: defaults) == nil)
+        CommunitySharing.setEnabled(false, userId: "a", defaults: defaults)
+        #expect(CommunitySharing.needsServerClear(userId: "a", defaults: defaults))
+        #expect(!CommunitySharing.needsServerClear(userId: "b", defaults: defaults))
+        #expect(cell(later, "a") == nil)
     }
 }

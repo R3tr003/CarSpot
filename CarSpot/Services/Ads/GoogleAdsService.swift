@@ -16,7 +16,10 @@ final class GoogleAdsService: AdService {
     private var policy = AdPolicy.load()
     private var interstitial: InterstitialAd?
     private var rewarded: RewardedAd?
-    @ObservationIgnored private var started = false
+    /// Account per cui il consenso è stato chiesto (il guscio richiama `start` dopo un nuovo accesso).
+    @ObservationIgnored private var startedFor: String?
+    /// Account + anno per cui sono stati caricati gli annunci.
+    @ObservationIgnored private var loadedAudience = ""
     @ObservationIgnored private var sdkStarted = false
     @ObservationIgnored private var loadingInterstitial = false
     @ObservationIgnored private var loadingRewarded = false
@@ -26,8 +29,10 @@ final class GoogleAdsService: AdService {
     var canOfferAdFreePass: Bool { !AppServices.pro.isPro && rewarded != nil && policy.nextShotHasAd }
 
     func start() async {
-        guard !started else { return }
-        started = true
+        let userId = AppServices.auth.state.userId ?? ""
+        guard startedFor != userId else { return }
+        startedFor = userId
+        dropStaleAds()
         let adult = AgeGate.isAdult(birthYear: AgeGate.storedBirthYear)
         let parameters = RequestParameters()
         parameters.isTaggedForUnderAgeOfConsent = !adult
@@ -53,6 +58,10 @@ final class GoogleAdsService: AdService {
     func shotTaken() {
         // Pro: niente annunci (e il contatore non avanza).
         guard !AppServices.pro.isPro else { return }
+        // Ricarica ciò che manca o era per un altro account/età (senza effetto se è pronto).
+        dropStaleAds()
+        loadInterstitial()
+        loadRewarded()
         guard policy.registerShot() else { return policy.save() }
         if let ad = interstitial, let controller = Self.topController() {
             interstitial = nil
@@ -72,7 +81,11 @@ final class GoogleAdsService: AdService {
     }
 
     func watchForAdFreePass() async -> Bool {
-        guard let ad = rewarded, let controller = Self.topController() else { return false }
+        dropStaleAds()
+        guard let ad = rewarded, let controller = Self.topController() else {
+            loadRewarded()
+            return false
+        }
         rewarded = nil
         var earned = false
         await withCheckedContinuation { (done: CheckedContinuation<Void, Never>) in
@@ -100,17 +113,30 @@ final class GoogleAdsService: AdService {
     // MARK: - SDK
 
     private func startSDKIfAllowed() {
-        guard ConsentInformation.shared.canRequestAds, !sdkStarted else { return }
-        sdkStarted = true
-        MobileAds.shared.requestConfiguration.coarseLocationCollectionEnabled = false
-        MobileAds.shared.start(completionHandler: nil)
+        guard ConsentInformation.shared.canRequestAds else { return }
+        if !sdkStarted {
+            sdkStarted = true
+            MobileAds.shared.requestConfiguration.coarseLocationCollectionEnabled = false
+            MobileAds.shared.start(completionHandler: nil)
+        }
         loadInterstitial()
         loadRewarded()
+    }
+
+    private var audience: String { "\(AppServices.auth.state.userId ?? ""):\(AgeGate.storedBirthYear)" }
+
+    /// Annunci caricati per un altro account o un'altra età: non si mostrano.
+    private func dropStaleAds() {
+        guard loadedAudience != audience else { return }
+        loadedAudience = audience
+        interstitial = nil
+        rewarded = nil
     }
 
     /// Età rilette a ogni richiesta: l'anno si può cambiare nelle Impostazioni. Il tetto di
     /// classificazione vale per richiesta: su AdMob resta aperto (MA) per gli adulti.
     private func applyAgeSettings() {
+        dropStaleAds()
         let configuration = MobileAds.shared.requestConfiguration
         let age = AgeGate.age(birthYear: AgeGate.storedBirthYear)
         switch age {
@@ -133,13 +159,17 @@ final class GoogleAdsService: AdService {
         guard sdkStarted, interstitial == nil, !loadingInterstitial else { return }
         loadingInterstitial = true
         applyAgeSettings()
+        let requested = audience
         Task {
-            defer { loadingInterstitial = false }
             do {
                 // loadAndTrack: stesso annuncio, eventi anche a RevenueCat (caricato, mostrato, ricavo, tocco).
-                interstitial = try await InterstitialAd.loadAndTrack(
+                let ad = try await InterstitialAd.loadAndTrack(
                     withAdUnitID: AppConfig.adMobInterstitialUnit, request: Request(), placement: "capture_interstitial")
+                loadingInterstitial = false
+                // Account o età cambiati durante il caricamento: se ne chiede un altro.
+                if requested == audience { interstitial = ad } else { loadInterstitial() }
             } catch {
+                loadingInterstitial = false
                 adsLog.error("Interstitial non caricato: \(error.localizedDescription, privacy: .public)")
             }
         }
@@ -149,12 +179,16 @@ final class GoogleAdsService: AdService {
         guard sdkStarted, rewarded == nil, !loadingRewarded else { return }
         loadingRewarded = true
         applyAgeSettings()
+        let requested = audience
         Task {
-            defer { loadingRewarded = false }
             do {
-                rewarded = try await RewardedAd.loadAndTrack(
+                let ad = try await RewardedAd.loadAndTrack(
                     withAdUnitID: AppConfig.adMobRewardedUnit, request: Request(), placement: "ad_free_pass_rewarded")
+                loadingRewarded = false
+                // Account o età cambiati durante il caricamento: se ne chiede un altro.
+                if requested == audience { rewarded = ad } else { loadRewarded() }
             } catch {
+                loadingRewarded = false
                 adsLog.error("Video con premio non caricato: \(error.localizedDescription, privacy: .public)")
             }
         }

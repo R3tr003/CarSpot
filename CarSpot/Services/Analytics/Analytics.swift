@@ -99,7 +99,7 @@ enum AnalyticsEvent: Sendable {
     case captureLimitReached(period: String, isPro: Bool)  // period: "day" | "week"; allo scatto bloccato
     case paywallShown(source: String)     // "launch" | "capture_limit" | "capture_gauge" | "settings"
     case paywallClosed(source: String, purchased: Bool)
-    case purchaseResult(product: String, result: String)  // result: "purchased" | "cancelled" | "pending" | "failed" | "restored"
+    case purchaseResult(product: String, result: String)  // result: "purchased" | "cancelled" | "pending" | "offline" | "not_allowed" | "already_owned" | "failed" | "restored"
 
     // Annunci (mai età, anno di nascita o posizione)
     case adShown(format: String)          // "interstitial" | "rewarded"

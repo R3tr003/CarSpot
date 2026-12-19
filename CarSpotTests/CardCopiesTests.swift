@@ -58,6 +58,23 @@ struct CardCopiesTests {
                                             capturedAt: now, among: existing))
     }
 
+    @Test func zonaSconosciutaNonÈRipetizione() {
+        let now = Date.now
+        #expect(!CardCopies.isRepeatByPlace(
+            make: "Fiat", model: "Panda", area: " ", capturedAt: now,
+            among: [("Fiat", "Panda", "", now.addingTimeInterval(-3_600))]))
+    }
+
+    @Test func limiteDiCartePremiate() {
+        let now = Date.now
+        let today = (1...CardCopies.dailyRewardLimit).map { now.addingTimeInterval(-Double($0) * 60) }
+        #expect(CardCopies.isOverDailyLimit(capturedAt: now, among: today))
+        #expect(!CardCopies.isOverDailyLimit(capturedAt: now, among: Array(today.dropLast())))
+        // Le carte di più di 24 ore fa non contano.
+        #expect(!CardCopies.isOverDailyLimit(
+            capturedAt: now, among: today.dropLast() + [now.addingTimeInterval(-86_400)]))
+    }
+
     @Test func conteggio() {
         let all: [(make: String, model: String)] = [("VW", "Polo"), ("vw", "POLO"), ("Fiat", "Panda")]
         #expect(CardCopies.count(make: "VW", model: "Polo", among: all) == 2)

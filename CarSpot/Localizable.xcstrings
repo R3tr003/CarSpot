@@ -1558,6 +1558,16 @@
         }
       }
     },
+    "Confini dei quartieri: elaborazione CarSpot su dati ISTAT (CC BY 4.0) e © OpenStreetMap contributors (ODbL). Alcuni confini sono stimati." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Neighborhood boundaries: CarSpot processing of ISTAT data (CC BY 4.0) and © OpenStreetMap contributors (ODbL). Some boundaries are estimated."
+          }
+        }
+      }
+    },
     "Conquista il quartiere" : {
       "localizations" : {
         "en" : {
@@ -4089,22 +4099,22 @@
         }
       }
     },
-    "Sfide del giorno, punti esperienza e classifiche del tuo quartiere." : {
+    "Sfide del giorno, punti esperienza e i quartieri della tua città sulla mappa." : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Daily challenges, experience points and leaderboards for your neighborhood."
+            "value" : "Daily challenges, experience points and your city's neighborhoods on the map."
           }
         }
       }
     },
-    "Si cambiano nelle Impostazioni di iPhone. Della posizione usiamo solo il quartiere." : {
+    "Si cambiano nelle Impostazioni di iPhone. Al nostro server arrivano solo la zona e, se condividi con la Community, una cella di circa 50 m." : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Change them in iPhone Settings. We only use your neighbourhood, never your exact location."
+            "value" : "Change them in iPhone Settings. Our server only gets the area and, if you share with the Community, a cell of about 50 m."
           }
         }
       }
@@ -6356,97 +6366,23 @@
       }
     },
     "CarSpot Pro" : {
-      "shouldTranslate" : false
+      "shouldTranslate" : false,
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "CarSpot Pro"
+          }
+        }
+      }
     },
     "Pro" : {
-      "shouldTranslate" : false
-    },
-    "Sblocca tutto" : {
+      "shouldTranslate" : false,
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Unlock everything"
-          }
-        }
-      }
-    },
-    "Più catture ogni giorno e nessuna pubblicità tra te e la prossima carta." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "More captures every day and no ads between you and your next card."
-          }
-        }
-      }
-    },
-    "5× catture" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "5× captures"
-          }
-        }
-      }
-    },
-    "%lld al giorno e %lld a settimana, invece di %lld e %lld." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%1$lld a day and %2$lld a week, instead of %3$lld and %4$lld."
-          }
-        }
-      }
-    },
-    "Niente pubblicità" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "No ads"
-          }
-        }
-      }
-    },
-    "Nessun annuncio dopo gli scatti, mai." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "No ads after your shots, ever."
-          }
-        }
-      }
-    },
-    "Sostieni CarSpot" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Support CarSpot"
-          }
-        }
-      }
-    },
-    "Ci aiuti a riconoscere sempre più modelli." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "You help us recognise more and more models."
-          }
-        }
-      }
-    },
-    "Gli abbonamenti non sono ancora disponibili. Riprova più tardi." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Subscriptions aren't available yet. Try again later."
+            "value" : "Pro"
           }
         }
       }
@@ -6471,16 +6407,6 @@
         }
       }
     },
-    "%@ al mese" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ a month"
-          }
-        }
-      }
-    },
     "Un momento…" : {
       "localizations" : {
         "en" : {
@@ -6491,32 +6417,12 @@
         }
       }
     },
-    "Diventa Pro" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Go Pro"
-          }
-        }
-      }
-    },
     "Ripristina acquisti" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Restore purchases"
-          }
-        }
-      }
-    },
-    "Si rinnova da solo. Disdici quando vuoi nelle Impostazioni di iPhone, almeno 24 ore prima del rinnovo." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Renews automatically. Cancel anytime in iPhone Settings, at least 24 hours before renewal."
           }
         }
       }
@@ -6677,6 +6583,256 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Terms"
+          }
+        }
+      }
+    },
+    "Cinque volte più catture e nessuna pubblicità." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Five times more captures and no ads."
+          }
+        }
+      }
+    },
+    "Gratis" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Free"
+          }
+        }
+      }
+    },
+    "Catture al giorno" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Captures per day"
+          }
+        }
+      }
+    },
+    "Catture a settimana" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Captures per week"
+          }
+        }
+      }
+    },
+    "Pubblicità" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ads"
+          }
+        }
+      }
+    },
+    "Sì" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Yes"
+          }
+        }
+      }
+    },
+    "No" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No"
+          }
+        }
+      }
+    },
+    "Pro: %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pro: %@"
+          }
+        }
+      }
+    },
+    "Gratis: %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Free: %@"
+          }
+        }
+      }
+    },
+    "Gratis: %@. Pro: %@." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Free: %1$@. Pro: %2$@."
+          }
+        }
+      }
+    },
+    "Non riesco a caricare gli abbonamenti. Controlla la connessione e riprova." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Couldn't load the subscriptions. Check your connection and try again."
+          }
+        }
+      }
+    },
+    "Risparmi il %lld%%" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Save %lld%%"
+          }
+        }
+      }
+    },
+    "all'anno" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "per year"
+          }
+        }
+      }
+    },
+    "al mese" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "per month"
+          }
+        }
+      }
+    },
+    "%@ gratis, poi %@ all'anno. Si rinnova da solo, disdici almeno 24 ore prima." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ free, then %2$@ per year. Renews automatically, cancel at least 24 hours before."
+          }
+        }
+      }
+    },
+    "%@ gratis, poi %@ al mese. Si rinnova da solo, disdici almeno 24 ore prima." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ free, then %2$@ per month. Renews automatically, cancel at least 24 hours before."
+          }
+        }
+      }
+    },
+    "%@ all'anno. Si rinnova da solo, disdici almeno 24 ore prima." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ per year. Renews automatically, cancel at least 24 hours before."
+          }
+        }
+      }
+    },
+    "%@ al mese. Si rinnova da solo, disdici almeno 24 ore prima." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ per month. Renews automatically, cancel at least 24 hours before."
+          }
+        }
+      }
+    },
+    "Prova gratis per %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Try free for %@"
+          }
+        }
+      }
+    },
+    "Acquisto in attesa di conferma. Pro si attiva appena arriva." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Purchase awaiting confirmation. Pro turns on as soon as it arrives."
+          }
+        }
+      }
+    },
+    "Acquisto non riuscito. Controlla la connessione e riprova." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Purchase failed. Check your connection and try again."
+          }
+        }
+      }
+    },
+    "Ripristino non riuscito. Controlla la connessione e riprova." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Restore failed. Check your connection and try again."
+          }
+        }
+      }
+    },
+    "Gli acquisti sono disattivati su questo iPhone. Controlla Tempo di utilizzo nelle Impostazioni." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Purchases are turned off on this iPhone. Check Screen Time in Settings."
+          }
+        }
+      }
+    },
+    "Questo Apple ID ha già un abbonamento Pro. Tocca Ripristina acquisti." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This Apple ID already has a Pro subscription. Tap Restore purchases."
+          }
+        }
+      }
+    },
+    "Pagamento non riuscito. Controlla il metodo di pagamento del tuo Apple ID e riprova." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Payment failed. Check your Apple ID payment method and try again."
           }
         }
       }

@@ -130,24 +130,42 @@ enum ImageAnonymizer {
             rects += faces.map { $0.boundingBox.insetBy(dx: -0.02, dy: -0.02) }
         }
         if let texts = textRequest.results {
-            for obs in texts {
-                guard let candidate = obs.topCandidates(1).first else { continue }
-                if looksLikePlate(candidate.string) {
-                    rects.append(obs.boundingBox.insetBy(dx: -0.01, dy: -0.01))
-                }
-            }
+            rects += plateRegions(in: texts.map { obs in
+                (obs.topCandidates(3).map(\.string), obs.boundingBox)
+            })
         }
         return rects
     }
 
-    /// Heuristic for European-style plates: 5–8 chars, mostly uppercase + digits.
+    // MARK: Targhe
+
+    /// Riquadri da sfocare fra i testi letti (ognuno con i suoi candidati OCR).
+    static func plateRegions(in texts: [(candidates: [String], box: CGRect)]) -> [CGRect] {
+        var hits = Set(texts.indices.filter { texts[$0].candidates.contains(where: looksLikePlate) })
+
+        // Targa su due righe o spezzata: un pezzo corto si unisce a un testo vicino.
+        // shortcut: unisce solo coppie, non targhe lette in tre o più pezzi.
+        for (i, a) in texts.enumerated() where a.candidates.contains(where: { plateCharacters($0).count < 5 }) {
+            let reach = a.box.insetBy(dx: -a.box.height, dy: -a.box.height)
+            for (j, b) in texts.enumerated() where i != j && reach.intersects(b.box) {
+                if a.candidates.contains(where: { x in b.candidates.contains { looksLikePlate(x + $0) } }) {
+                    hits.formUnion([i, j])
+                }
+            }
+        }
+        return hits.map { texts[$0].box.insetBy(dx: -0.01, dy: -0.01) }
+    }
+
+    /// Nel dubbio si sfoca: almeno 5 tra lettere e cifre, di cui una cifra, ovunque nel testo.
+    /// Punteggiatura, separatori e maiuscole non contano; nessun limite di lunghezza.
+    // shortcut: le targhe sotto i 5 caratteri passano; abbassare la soglia sfocherebbe sigle come "320d".
     static func looksLikePlate(_ s: String) -> Bool {
-        let trimmed = s.replacingOccurrences(of: " ", with: "")
-        guard (5...8).contains(trimmed.count) else { return false }
-        let allowed = CharacterSet.uppercaseLetters.union(.decimalDigits)
-        let hasDigit = trimmed.rangeOfCharacter(from: .decimalDigits) != nil
-        let onlyAllowed = trimmed.unicodeScalars.allSatisfy { allowed.contains($0) }
-        return hasDigit && onlyAllowed
+        let characters = plateCharacters(s)
+        return characters.count >= 5 && characters.contains(where: \.isWholeNumber)
+    }
+
+    private static func plateCharacters(_ s: String) -> [Character] {
+        s.filter { $0.isLetter || $0.isWholeNumber }.map { $0 }
     }
 
     // MARK: Compositing

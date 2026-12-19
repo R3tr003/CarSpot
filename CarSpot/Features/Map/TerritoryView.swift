@@ -56,6 +56,11 @@ struct TerritoryView: View {
                     }
                     privacyNote
                 }
+                // Attribuzione dovuta dalle licenze dei confini (`tools/neighborhoods/SOURCES.md`).
+                Text("Confini dei quartieri: elaborazione CarSpot su dati ISTAT (CC BY 4.0) e © OpenStreetMap contributors (ODbL). Alcuni confini sono stimati.")
+                    .font(CSFont.caption(12))
+                    .foregroundStyle(CSColor.inkSecondary)
+                    .padding(.horizontal, CSSpace.xxs)
             }
             .padding(CSSpace.lg)
             .padding(.bottom, CSSize.tabBarClearance)

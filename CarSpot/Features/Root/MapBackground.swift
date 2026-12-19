@@ -71,6 +71,8 @@ final class MapHost: NSObject, MKMapViewDelegate, UIGestureRecognizerDelegate {
     nonisolated static let territoryMeters: Double = 250
     /// Spot della Community toccati (vuoto = nessuno).
     var onCommunitySelection: (@MainActor ([CommunitySpot]) -> Void)?
+    /// Confini dei quartieri sotto a tutto il resto.
+    private let neighborhoods = NeighborhoodLayer()
     /// Regione cambiata (gesto o codice): la tab Community ricarica gli spot del riquadro.
     var onRegionChange: (@MainActor (MKCoordinateRegion) -> Void)?
     var visibleRegion: MKCoordinateRegion { mapView.region }
@@ -103,6 +105,7 @@ final class MapHost: NSObject, MKMapViewDelegate, UIGestureRecognizerDelegate {
         mapView.showsCompass = false
         addTrackingButton()
         mapView.register(SpotPinView.self, forAnnotationViewWithReuseIdentifier: SpotPinView.reuseID)
+        mapView.register(NeighborhoodLabelView.self, forAnnotationViewWithReuseIdentifier: NeighborhoodLabelView.reuseID)
         mapView.register(SpotClusterView.self, forAnnotationViewWithReuseIdentifier: SpotClusterView.reuseID)
         addTerritoryTap()
         mapView.isRotateEnabled = true
@@ -116,6 +119,12 @@ final class MapHost: NSObject, MKMapViewDelegate, UIGestureRecognizerDelegate {
             ),
             animated: false
         )
+    }
+
+    /// Quartieri: solo dopo il login, la lettura vuole un utente.
+    func showNeighborhoods(from service: any NeighborhoodService) {
+        neighborhoods.service = service
+        neighborhoods.update(mapView)
     }
 
     // MARK: Segnaposto
@@ -446,6 +455,7 @@ final class MapHost: NSObject, MKMapViewDelegate, UIGestureRecognizerDelegate {
 
     func mapView(_ mapView: MKMapView, regionDidChangeAnimated animated: Bool) {
         onRegionChange?(mapView.region)
+        neighborhoods.update(mapView)
         guard userIsMoving else { return }
         userIsMoving = false
         let now = ContinuousClock.now
@@ -455,6 +465,7 @@ final class MapHost: NSObject, MKMapViewDelegate, UIGestureRecognizerDelegate {
     }
 
     func mapView(_ mapView: MKMapView, rendererFor overlay: MKOverlay) -> MKOverlayRenderer {
+        if let areas = overlay as? NeighborhoodsOverlay { return NeighborhoodLayer.renderer(for: areas) }
         if let territory = overlay as? MKMultiPolygon {
             // Celle piatte e neutre (nero su mappa chiara, bianco su scura), mai l'accento:
             // sulla mappa il colore è solo quello delle rarità.
@@ -480,6 +491,9 @@ final class MapHost: NSObject, MKMapViewDelegate, UIGestureRecognizerDelegate {
             let view = mapView.dequeueReusableAnnotationView(withIdentifier: SpotClusterView.reuseID, for: cluster)
             (view as? SpotClusterView)?.configure(with: cluster)
             return view
+        }
+        if annotation is NeighborhoodLabel {
+            return mapView.dequeueReusableAnnotationView(withIdentifier: NeighborhoodLabelView.reuseID, for: annotation)
         }
         if let community = annotation as? CommunityAnnotation {
             let view = mapView.dequeueReusableAnnotationView(withIdentifier: SpotPinView.reuseID, for: community)

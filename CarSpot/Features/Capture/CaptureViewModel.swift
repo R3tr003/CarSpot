@@ -133,6 +133,8 @@ final class CaptureViewModel {
     /// Posizione esatta dello scatto: solo per `StoredCard` (dispositivo), mai in cloud/log/analytics.
     private var spottedCoordinate: SpotCoordinate?
     private var areaTask: Task<Void, Never>?
+    /// `areaTask` ha finito (anche senza risultato): al salvataggio non c'è più nulla da aspettare.
+    private var spotResolved = false
     /// Attesa massima, al salvataggio, del risultato di area/posizione ancora in corso.
     private static let spotWait: Duration = .seconds(1)
 
@@ -195,6 +197,7 @@ final class CaptureViewModel {
             guard !Task.isCancelled else { return }
             self?.spottedArea = spot.area
             self?.spottedCoordinate = spot.coordinate
+            self?.spotResolved = true
         }
 
         // 0. Riduzione ImageIO (≤1600 px). Nessuna miniatura finché la foto non è anonimizzata.
@@ -268,13 +271,8 @@ final class CaptureViewModel {
             // Ripetere ha senso per rete/server; "nessuna auto" richiede un'altra foto.
             finish(Self.outcome(for: error))
             if case RecognitionError.noMatch = error { showNoCar(); return }
-            var retry = Retry.recognize
-            if case RecognitionError.noMatch = error {
-                retry = .dismiss
-            } else {
-                AppServices.errors.record(error, area: .recognition, step: "recognize")
-            }
-            fail(AppError.shown(for: error, fallback: .recognitionFailed), retry: retry)
+            AppServices.errors.record(error, area: .recognition, step: "recognize")
+            fail(AppError.shown(for: error, fallback: .recognitionFailed), retry: .recognize)
         }
     }
 
@@ -308,7 +306,7 @@ final class CaptureViewModel {
         await awaitSpot(upTo: Self.spotWait)
         // Nel frattempo l'utente può aver annullato: `clearCapture()` ha azzerato tutto.
         guard phase == .result else { return }
-        let area = spottedArea ?? String(localized: "Zona sconosciuta")
+        let area = Self.savedArea(spottedArea, fromCamera: captureSource == .camera)
         let coordinate = spottedCoordinate
         let capturedAt = Date.now
         let card = StoredCard(
@@ -355,7 +353,8 @@ final class CaptureViewModel {
         let copyNumber = isRepeat ? 1 : CardCopies.copyNumber(
             make: candidate.make, model: candidate.model, capturedAt: capturedAt,
             among: counted.map { (make: $0.make, model: $0.model, capturedAt: $0.capturedAt) })
-        let xp = isRepeat ? 0 : CardCopies.xp(base: a.rarity.xpReward, copyNumber: copyNumber)
+        let overLimit = CardCopies.isOverDailyLimit(capturedAt: capturedAt, among: counted.map(\.capturedAt))
+        let xp = isRepeat || overLimit ? 0 : CardCopies.xp(base: a.rarity.xpReward, copyNumber: copyNumber)
         let currency = xp / 4
         let isFirstCard = existing.isEmpty
 
@@ -474,7 +473,7 @@ final class CaptureViewModel {
         let review = CardReview.make(
             ownerId: ownerId, make: make, model: model, catalogModelId: catalogModelId,
             year: estimate, colorName: photoColor,
-            spottedArea: spottedArea ?? String(localized: "Zona sconosciuta"), capturedAt: .now)
+            spottedArea: Self.savedArea(spottedArea, fromCamera: captureSource == .camera), capturedAt: .now)
         do {
             try await reviewService.submit(review, photo: photo)
             return review
@@ -741,15 +740,23 @@ final class CaptureViewModel {
         AccessibilityNotification.Announcement(message).post()
     }
 
-    /// Aspetta che `areaTask` finisca, ma non oltre `limit`. Non lo annulla: se scade il
-    /// risultato arriva dopo e viene ignorato (la carta si salva senza posizione).
+    /// Zona da salvare: vuota se sconosciuta (un'etichetta conterebbe come quartiere vero) o se la
+    /// foto viene dalla libreria (non è stata scattata qui).
+    nonisolated static func savedArea(_ area: String?, fromCamera: Bool) -> String {
+        fromCamera ? area ?? "" : ""
+    }
+
+    /// Aspetta area e posizione, ma non oltre `limit`: se scade la carta si salva senza.
     private func awaitSpot(upTo limit: Duration) async {
-        guard let task = areaTask else { return }
-        await withTaskGroup(of: Void.self) { group in
-            group.addTask { await task.value }
-            group.addTask { try? await Task.sleep(for: limit) }
-            await group.next()
-            group.cancelAll()
+        guard areaTask != nil, captureSource == .camera else { return }
+        await Self.wait(upTo: limit) { spotResolved }
+    }
+
+    /// Controllo a intervalli: un task group aspetterebbe comunque la fine di `areaTask`.
+    static func wait(upTo limit: Duration, until done: () -> Bool) async {
+        let deadline = ContinuousClock.now + limit
+        while !done(), ContinuousClock.now < deadline {
+            do { try await Task.sleep(for: .milliseconds(50)) } catch { return }
         }
     }
 
@@ -760,6 +767,7 @@ final class CaptureViewModel {
         areaTask = nil
         spottedArea = nil
         spottedCoordinate = nil
+        spotResolved = false
         photoJPEG = nil
         pendingData = nil
         safeData = nil

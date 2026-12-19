@@ -95,6 +95,9 @@ struct RootShellView: View {
             // profilo). Poi, a chi non è Pro, il paywall a ogni apertura (come Flighty).
             .task(id: isLocked) {
                 guard !isLocked else { return }
+                if AppServices.auth.state.userId != nil, let backend = SupabaseBackend.shared {
+                    mapHost.showNeighborhoods(from: SupabaseNeighborhoodService(client: backend.client))
+                }
                 await AppServices.pro.start()
                 // Pro: niente annunci, quindi niente consenso annunci né richiesta di tracciamento.
                 guard !AppServices.pro.isPro else { return }

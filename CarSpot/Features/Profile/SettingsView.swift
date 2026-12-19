@@ -29,8 +29,8 @@ struct SettingsView: View {
     @State private var showManageSubscription = false
     @AppStorage(AppAppearance.storageKey) private var appearance = AppAppearance.dark
     /// Opt-in Community: solo lettura qui, si scrive con `SyncService.setCommunitySharing`.
-    @AppStorage(CommunitySharing.enabledKey) private var communitySharing = false
-    @AppStorage(AgeGate.birthYearKey) private var birthYear = 0
+    @AppStorage(CommunitySharing.enabledKey(for: AppServices.auth.state.userId)) private var communitySharing = false
+    @AppStorage(AgeGate.birthYearKey(for: AppServices.auth.state.userId)) private var birthYear = 0
     private let auth = AppServices.auth
     private var showDeleteError: Binding<Bool> {
         Binding(get: { deleteErrorMessage != nil }, set: { if !$0 { deleteErrorMessage = nil } })
@@ -212,7 +212,7 @@ struct SettingsView: View {
                     if let sync {
                         Task { await sync.setCommunitySharing(on) }
                     } else {
-                        CommunitySharing.setEnabled(on)
+                        CommunitySharing.setEnabled(on, userId: auth.state.userId)
                     }
                     communitySharing = on
                     Self.trackSetting("community_sharing", on ? "on" : "off")
@@ -242,7 +242,7 @@ struct SettingsView: View {
         } header: {
             Text("Permessi")
         } footer: {
-            Text("Si cambiano nelle Impostazioni di iPhone. Della posizione usiamo solo il quartiere.")
+            Text("Si cambiano nelle Impostazioni di iPhone. Al nostro server arrivano solo la zona e, se condividi con la Community, una cella di circa 50 m.")
         }
     }
 

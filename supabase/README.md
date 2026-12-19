@@ -69,10 +69,31 @@ curl -s -o /dev/null -w "%{http_code}\n" -X GET  $URL -H "Authorization: Bearer 
   non è nella cronologia remota, non va applicato.
 - `migrations/…_0007_recognition_rate_limit.sql` (+ `0008`, policy deny-all) — contatore
   giornaliero per utente (`private.recognition_usage`) e `public.consume_recognition_quota`,
-  usati da `recognize`.
+  usati da `recognize` e `verify-card`. Senza riga in `profiles` la quota dà errore (0023) → 500.
+- `migrations/…_0023_account_cascade.sql` — anche `recognition_feedback` e `recognition_usage`
+  si cancellano col profilo: ogni tabella con un id utente ha la chiave con `on delete cascade`
+  (una tabella nuova deve averla).
+- `migrations/…_0024_server_card_rewards.sql` — rarità e punti delle carte decisi dal server
+  (vedi "Punti delle carte").
+- `functions/_shared/http.ts` — codice comune a `recognize` e `verify-card`: `authenticate` (JWT
+  Clerk), `readBody` (con limite), `json`, `cors`. Dopo una modifica va rifatto il deploy di chi
+  lo usa, includendo questo file.
+- `functions/verify-card/` — verifica con Gemini delle carte scelte a mano e delle segnalazioni.
 - `functions/recognize/` — Edge Function che fa da proxy al provider di
   riconoscimento (la chiave API resta server-side) e normalizza la risposta nei
   `VehicleCandidate` attesi dall'app.
+
+## Punti delle carte
+
+Trigger su `public.cards`, in ordine: `cards_mark_repeat` → `cards_rate` → `cards_award`.
+
+- **Rarità**: quella inviata dall'app si ignora; la decide `private.catalog_rarity(marca, modello,
+  anno)` sul catalogo attivo. Modello noto ma versione sconosciuta = rarità della versione base;
+  fuori catalogo = Comune. Marca e modello restano quelli inviati.
+- **Limite**: 50 carte premiate per utente nelle ultime 24 ore (`created_at`). `cards.rewarded`:
+  `true` premiata, `false` 0 PE per il limite, `null` nessun premio previsto (ripetizione, doppione
+  da 0 PE) o carta precedente alla 0024. Una correzione su una carta `false` non muove punti.
+- **Niente DELETE** per `authenticated`: le carte si cancellano solo con l'account.
 
 ## Note privacy
 - L'app invia **solo immagini già anonimizzate** (volti/targhe offuscati on-device).

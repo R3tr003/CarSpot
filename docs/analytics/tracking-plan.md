@@ -175,7 +175,7 @@ scritta, aggiungere l'evento `streak_updated {days}` dove cambia.
 | `capture_limit_reached` | Compare il pannello "Catture finite" sulla fotocamera | `period`: `day` \| `week`; `is_pro`: bool | `Features/Capture/CaptureQuotaGauge.swift` : `CaptureLimitPanel` |
 | `paywall_shown` | Si apre il paywall nativo | `source`: `launch` \| `capture_limit` \| `capture_gauge` \| `settings` | `Services/Pro/StorePro.swift` : `presentPaywall` |
 | `paywall_closed` | Il paywall si chiude | `source`; `purchased`: bool | `Features/Pro/ProPaywallView.swift` |
-| `purchase_result` | Fine di un acquisto o ripristino | `product`: id prodotto o `restore`; `result`: `purchased` \| `cancelled` \| `pending` \| `failed` \| `restored` | `StorePro.swift` : `purchase`, `restore` |
+| `purchase_result` | Fine di un acquisto o ripristino | `product`: id prodotto o `restore`; `result`: `purchased` \| `cancelled` \| `pending` \| `offline` \| `not_allowed` \| `already_owned` \| `failed` \| `restored` | `StorePro.swift` : `purchase`, `restore` |
 
 ### Annunci (AdMob)
 

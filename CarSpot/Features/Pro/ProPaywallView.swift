@@ -1,42 +1,59 @@
 import SwiftUI
 import RevenueCat
 
-/// Paywall nativo di CarSpot Pro (stile Flighty): X in alto a sinistra, cosa si sblocca,
-/// piani annuale/mensile, acquisto e ripristino. Solo vantaggi veri: niente promesse future.
+/// Paywall nativo di CarSpot Pro: confronto Gratis/Pro, piani e acquisto. È l'unico paywall
+/// dell'app; prezzi e prova gratuita arrivano da RevenueCat. Solo vantaggi veri, niente promesse.
 struct ProPaywallView: View {
     let source: String
     let store: StorePro
     let onClose: () -> Void
 
-    @Environment(\.openURL) private var openURL
-    @State private var products: [StoreProduct] = []
+    @Environment(\.dynamicTypeSize) private var typeSize
+    @ScaledMetric(relativeTo: .title2) private var columnWidth: CGFloat = 76
+    @State private var plans: [ProPlan] = []
     @State private var selectedID: String?
     @State private var loading = true
     @State private var busy = false
     @State private var purchased = false
-    @State private var errorMessage: String?
-    /// Prove gratuite a cui l'utente ha diritto, per prodotto.
-    @State private var trials: [String: RevenueCat.SubscriptionPeriod] = [:]
+    @State private var message: Message?
 
-    private var selected: StoreProduct? { products.first { $0.productIdentifier == selectedID } }
+    private struct Message {
+        let text: LocalizedStringKey
+        var isError = true
+    }
+
+    private var selected: ProPlan? { plans.first { $0.id == selectedID } }
+
+    private var savings: Int? {
+        guard let yearly = plans.first(where: \.isYearly), let monthly = plans.first(where: { !$0.isYearly }),
+              monthly.product.subscriptionPeriod?.unit == .month else { return nil }
+        return ProPlan.savingsPercent(yearly: yearly.product.price, monthly: monthly.product.price)
+    }
 
     var body: some View {
-        ZStack(alignment: .topLeading) {
-            CSColor.base.ignoresSafeArea()
-            ScrollView {
-                VStack(alignment: .leading, spacing: CSSpace.lg) {
-                    header
-                    features
-                    plans
-                }
-                .padding(.horizontal, CSSpace.lg)
-                .padding(.top, CSSpace.xxl + CSSpace.md)
-                .padding(.bottom, CSSpace.lg)
+        ScrollView {
+            VStack(alignment: .leading, spacing: CSSpace.lg) {
+                header
+                comparison
+                // Con i caratteri molto grandi i piani scorrono: fissi in basso coprirebbero tutto.
+                if typeSize.isAccessibilitySize { planPicker }
             }
-            .safeAreaInset(edge: .bottom) { footer }
-            closeButton
+            .padding(.horizontal, CSSpace.lg)
+            .padding(.top, CSSpace.md + CSSize.minTap + CSSpace.md)
+            .padding(.bottom, CSSpace.lg)
         }
+        .scrollBounceBehavior(.basedOnSize)
+        .safeAreaInset(edge: .bottom, spacing: 0) { footer }
+        .background(CSColor.base.ignoresSafeArea())
+        .overlay(alignment: .topLeading) { closeButton }
+        .interactiveDismissDisabled(busy)
         .task { await load() }
+        // Acquisto in attesa approvato mentre il paywall è ancora aperto.
+        .onChange(of: store.isPro) { _, isPro in
+            guard isPro, !busy else { return }
+            purchased = true
+            onClose()
+        }
         .onDisappear {
             AppServices.analytics.track(.paywallClosed(source: source, purchased: purchased))
         }
@@ -53,202 +70,279 @@ struct ProPaywallView: View {
                 .glassEffect(.regular.interactive(), in: .circle)
         }
         .buttonStyle(CSPressStyle())
+        .disabled(busy)
         .padding(CSSpace.md)
         .accessibilityLabel("Chiudi")
     }
 
     private var header: some View {
-        VStack(alignment: .leading, spacing: CSSpace.sm) {
-            Text("CarSpot Pro").eyebrow()
-            Text("Sblocca tutto")
-                .font(CSFont.display(40))
+        VStack(alignment: .leading, spacing: CSSpace.xs) {
+            Text("CarSpot Pro")
+                .font(CSFont.display(34))
                 .foregroundStyle(CSColor.ink)
-            Text("Più catture ogni giorno e nessuna pubblicità tra te e la prossima carta.")
+                .accessibilityAddTraits(.isHeader)
+            Text("Cinque volte più catture e nessuna pubblicità.")
                 .font(CSFont.body())
                 .foregroundStyle(CSColor.inkSecondary)
+                .fixedSize(horizontal: false, vertical: true)
         }
-        .accessibilityElement(children: .combine)
-        .accessibilityAddTraits(.isHeader)
     }
 
-    private var features: some View {
+    // MARK: - Confronto
+
+    private var comparison: some View {
         Surface(.group, padding: nil) {
             VStack(spacing: 0) {
-                feature("camera.viewfinder", "5× catture",
-                        "\(CaptureQuota.freeDaily * CaptureQuota.proMultiplier) al giorno e \(CaptureQuota.freeWeekly * CaptureQuota.proMultiplier) a settimana, invece di \(CaptureQuota.freeDaily) e \(CaptureQuota.freeWeekly).")
-                SurfaceDivider(inset: CSSpace.md + 36 + CSSpace.md)
-                feature("rectangle.slash", "Niente pubblicità",
-                        "Nessun annuncio dopo gli scatti, mai.")
-                SurfaceDivider(inset: CSSpace.md + 36 + CSSpace.md)
-                feature("heart.fill", "Sostieni CarSpot",
-                        "Ci aiuti a riconoscere sempre più modelli.")
+                if !typeSize.isAccessibilitySize {
+                    HStack(spacing: 0) {
+                        Spacer()
+                        Text("Gratis").foregroundStyle(CSColor.inkSecondary).frame(width: columnWidth)
+                        Text("Pro").foregroundStyle(CSColor.ink).frame(width: columnWidth)
+                    }
+                    .font(CSFont.title(15))
+                    .padding(.vertical, CSSpace.sm)
+                    .accessibilityHidden(true)
+                    SurfaceDivider()
+                }
+                row("Catture al giorno", free: "\(CaptureQuota.freeDaily)",
+                    pro: "\(CaptureQuota.freeDaily * CaptureQuota.proMultiplier)")
+                SurfaceDivider()
+                row("Catture a settimana", free: "\(CaptureQuota.freeWeekly)",
+                    pro: "\(CaptureQuota.freeWeekly * CaptureQuota.proMultiplier)")
+                SurfaceDivider()
+                row("Pubblicità", free: String(localized: "Sì"), pro: String(localized: "No"))
+            }
+            // La colonna Pro è una fascia continua dall'intestazione all'ultima riga.
+            .background(alignment: .trailing) {
+                if !typeSize.isAccessibilitySize {
+                    CSColor.accent.opacity(0.14).frame(width: columnWidth)
+                }
             }
         }
     }
 
-    private func feature(_ icon: String, _ title: LocalizedStringKey, _ detail: LocalizedStringKey) -> some View {
-        HStack(alignment: .top, spacing: CSSpace.md) {
-            Image(systemName: icon)
-                .font(CSFont.body(17))
-                .foregroundStyle(CSColor.accent)
-                .frame(width: 36, height: 36)
-                .background(Circle().fill(CSColor.accent.opacity(0.16)))
-                .accessibilityHidden(true)
-            VStack(alignment: .leading, spacing: CSSpace.xxs) {
-                Text(title).font(CSFont.title(17)).foregroundStyle(CSColor.ink)
-                Text(detail).font(CSFont.caption()).foregroundStyle(CSColor.inkSecondary)
-                    .fixedSize(horizontal: false, vertical: true)
+    private func row(_ label: LocalizedStringKey, free: String, pro: String) -> some View {
+        let isNumber = Int(pro) != nil  // il carattere arrotondato è solo per i numeri
+        return Group {
+            if typeSize.isAccessibilitySize {
+                VStack(alignment: .leading, spacing: CSSpace.xxs) {
+                    Text(label).font(CSFont.body()).foregroundStyle(CSColor.ink)
+                    Text("Pro: \(pro)").font(CSFont.title(22)).foregroundStyle(CSColor.ink)
+                    Text("Gratis: \(free)").font(CSFont.body()).foregroundStyle(CSColor.inkSecondary)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(CSSpace.md)
+            } else {
+                HStack(spacing: 0) {
+                    Text(label)
+                        .font(CSFont.body())
+                        .foregroundStyle(CSColor.ink)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .padding(.leading, CSSpace.md)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    Text(free)
+                        .font(isNumber ? CSFont.numeric(17) : CSFont.body(17))
+                        .foregroundStyle(CSColor.inkSecondary)
+                        .frame(width: columnWidth)
+                    Text(pro)
+                        .font(isNumber ? CSFont.numeric(22) : CSFont.title(17))
+                        .foregroundStyle(CSColor.ink)
+                        .frame(width: columnWidth)
+                }
+                .padding(.vertical, CSSpace.md)
             }
-            Spacer(minLength: 0)
         }
-        .padding(CSSpace.md)
-        .accessibilityElement(children: .combine)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(label)
+        .accessibilityValue("Gratis: \(free). Pro: \(pro).")
     }
 
-    @ViewBuilder private var plans: some View {
+    // MARK: - Piani
+
+    @ViewBuilder private var planPicker: some View {
         if loading {
-            ProgressView().frame(maxWidth: .infinity)
-        } else if products.isEmpty {
-            // Senza prodotti (App Store Connect non ancora pronto) il paywall lo dice, non sparisce.
-            Text("Gli abbonamenti non sono ancora disponibili. Riprova più tardi.")
-                .font(CSFont.caption())
-                .foregroundStyle(CSColor.inkSecondary)
+            VStack(spacing: CSSpace.sm) {
+                ForEach(0..<2, id: \.self) { _ in
+                    SkeletonBlock(cornerRadius: CSRadius.surface).frame(height: 68)
+                }
+            }
+            .skeletonLoading()
+        } else if plans.isEmpty {
+            // Offline o prodotti non ancora pronti: il paywall lo dice e lascia riprovare.
+            VStack(spacing: CSSpace.sm) {
+                Text("Non riesco a caricare gli abbonamenti. Controlla la connessione e riprova.")
+                    .font(CSFont.caption())
+                    .foregroundStyle(CSColor.inkSecondary)
+                    .multilineTextAlignment(.center)
+                GhostButton(title: "Riprova") { Task { await load() } }
+            }
         } else {
             VStack(spacing: CSSpace.sm) {
-                ForEach(products, id: \.productIdentifier) { product in planRow(product) }
+                ForEach(plans) { plan in planRow(plan) }
             }
+            .sensoryFeedback(.selection, trigger: selectedID) { old, _ in old != nil }
         }
     }
 
-    private func planRow(_ product: StoreProduct) -> some View {
-        let isSelected = product.productIdentifier == selectedID
-        let yearly = product.subscriptionPeriod?.unit == .year
+    private func planRow(_ plan: ProPlan) -> some View {
+        let isSelected = plan.id == selectedID
+        let shape = RoundedRectangle(cornerRadius: CSRadius.surface, style: .continuous)
         return Button {
-            selectedID = product.productIdentifier
+            selectedID = plan.id
         } label: {
-            HStack(spacing: CSSpace.md) {
+            HStack(spacing: CSSpace.sm) {
                 Image(systemName: isSelected ? "checkmark.circle.fill" : "circle")
                     .font(CSFont.title(20))
                     .foregroundStyle(isSelected ? CSColor.accent : CSColor.inkTertiary)
                     .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: CSSpace.xxs) {
-                    HStack(spacing: CSSpace.xs) {
-                        Text(yearly ? "Annuale" : "Mensile").font(CSFont.title(17)).foregroundStyle(CSColor.ink)
-                        if let trial = trials[product.productIdentifier] {
-                            Text(Self.trialLabel(trial))
-                                .font(CSFont.caption(12).weight(.semibold))
-                                .foregroundStyle(CSColor.inkInverse)
-                                .padding(.horizontal, CSSpace.xs).padding(.vertical, 2)
-                                .background(Capsule().fill(CSColor.accent))
-                        }
-                    }
-                    if yearly, let monthly = product.localizedPricePerMonth {
-                        Text("\(monthly) al mese").font(CSFont.caption()).foregroundStyle(CSColor.inkSecondary)
+                    Text(plan.isYearly ? "Annuale" : "Mensile")
+                        .font(CSFont.title(17))
+                        .foregroundStyle(CSColor.ink)
+                    if plan.isYearly, let savings {
+                        Text("Risparmi il \(savings)%")
+                            .font(CSFont.caption())
+                            .foregroundStyle(CSColor.accent)
                     }
                 }
-                Spacer()
-                Text(product.localizedPriceString).font(CSFont.title(17)).monospacedDigit().foregroundStyle(CSColor.ink)
+                Spacer(minLength: CSSpace.xs)
+                VStack(alignment: .trailing, spacing: CSSpace.xxs) {
+                    Text(plan.product.localizedPriceString)
+                        .font(CSFont.title(17))
+                        .monospacedDigit()
+                        .foregroundStyle(CSColor.ink)
+                    Text(plan.isYearly ? "all'anno" : "al mese")
+                        .font(CSFont.caption())
+                        .foregroundStyle(CSColor.inkSecondary)
+                }
             }
-            .padding(CSSpace.md)
-            .background(RoundedRectangle(cornerRadius: CSRadius.surface, style: .continuous).fill(CSColor.group))
+            .padding(.horizontal, CSSpace.md)
+            .padding(.vertical, CSSpace.sm)
+            .frame(minHeight: 68)
+            .background(shape.fill(CSColor.group))
             .overlay {
-                RoundedRectangle(cornerRadius: CSRadius.surface, style: .continuous)
-                    .strokeBorder(isSelected ? CSColor.accent : CSColor.hairline, lineWidth: isSelected ? 2 : 1)
+                shape.strokeBorder(isSelected ? CSColor.accent : CSColor.hairline, lineWidth: isSelected ? 2 : 1)
             }
-            .contentShape(.rect)
+            .contentShape(shape)
         }
         .buttonStyle(CSPressStyle())
+        .disabled(busy)
         .accessibilityAddTraits(isSelected ? .isSelected : [])
-        .sensoryFeedback(.selection, trigger: isSelected)
     }
+
+    // MARK: - Piede
 
     private var footer: some View {
         VStack(spacing: CSSpace.sm) {
-            if let errorMessage {
-                Text(errorMessage).font(CSFont.caption()).foregroundStyle(CSColor.danger)
+            if !typeSize.isAccessibilitySize { planPicker }
+            if let message {
+                Label(message.text, systemImage: message.isError ? "exclamationmark.circle" : "clock")
+                    .font(CSFont.caption())
+                    .foregroundStyle(message.isError ? CSColor.danger : CSColor.ink)
+                    .fixedSize(horizontal: false, vertical: true)
             }
             PrimaryButton(title: ctaTitle) {
                 guard let selected, !busy else { return }
                 Task { await buy(selected) }
             }
             .disabled(selected == nil || busy)
-            .opacity(selected == nil ? 0.5 : 1)
-            HStack(spacing: CSSpace.lg) {
-                Button("Ripristina acquisti") { Task { await restore() } }
-                    .disabled(busy)
-                Link("Termini", destination: AppConfig.termsURL)
-                Link("Privacy", destination: AppConfig.privacyURL)
-            }
-            .font(CSFont.caption())
-            .foregroundStyle(CSColor.inkSecondary)
-            .frame(minHeight: CSSize.minTap)
-            if let selected, let trial = trials[selected.productIdentifier] {
-                Text("\(Self.trialLabel(trial)), poi \(selected.localizedPriceString) \(Self.periodLabel(selected)). Nessun addebito se disdici prima della fine della prova.")
-                    .font(CSFont.caption(11))
+            .opacity(selected == nil || busy ? 0.5 : 1)
+            .padding(.top, CSSpace.xxs)
+            if let selected {
+                terms(of: selected)
+                    .font(CSFont.caption(12))
                     .foregroundStyle(CSColor.inkSecondary)
                     .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
             }
-            Text("Si rinnova da solo. Disdici quando vuoi nelle Impostazioni di iPhone, almeno 24 ore prima del rinnovo.")
-                .font(CSFont.caption(11))
-                .foregroundStyle(CSColor.inkTertiary)
-                .multilineTextAlignment(.center)
+            HStack(spacing: CSSpace.lg) {
+                Button { Task { await restore() } } label: { legalLabel("Ripristina acquisti") }
+                    .disabled(busy)
+                Link(destination: AppConfig.termsURL) { legalLabel("Termini") }
+                Link(destination: AppConfig.privacyURL) { legalLabel("Privacy") }
+            }
         }
         .padding(.horizontal, CSSpace.lg)
         .padding(.top, CSSpace.sm)
         .background(CSColor.base)
     }
 
-    // MARK: - Azioni
+    private func legalLabel(_ title: LocalizedStringKey) -> some View {
+        Text(title)
+            .font(CSFont.caption(12))
+            .foregroundStyle(CSColor.inkSecondary)
+            .frame(minHeight: CSSize.minTap)
+            .contentShape(.rect)
+    }
 
-    private func load() async {
-        products = await store.plans()
-        selectedID = products.first?.productIdentifier
-        for product in products {
-            if let trial = await store.freeTrial(of: product) { trials[product.productIdentifier] = trial }
+    /// Cosa si paga e quando, sempre accanto al pulsante (richiesto da Apple).
+    private func terms(of plan: ProPlan) -> Text {
+        let price = plan.product.localizedPriceString
+        return switch (plan.trialLength, plan.isYearly) {
+        case (let trial?, true):
+            Text("\(trial) gratis, poi \(price) all'anno. Si rinnova da solo, disdici almeno 24 ore prima.")
+        case (let trial?, false):
+            Text("\(trial) gratis, poi \(price) al mese. Si rinnova da solo, disdici almeno 24 ore prima.")
+        case (nil, true):
+            Text("\(price) all'anno. Si rinnova da solo, disdici almeno 24 ore prima.")
+        case (nil, false):
+            Text("\(price) al mese. Si rinnova da solo, disdici almeno 24 ore prima.")
         }
-        loading = false
     }
 
     private var ctaTitle: LocalizedStringKey {
         if busy { return "Un momento…" }
-        if let selected, trials[selected.productIdentifier] != nil { return "Inizia la prova gratuita" }
-        return "Diventa Pro"
+        if let trial = selected?.trialLength { return "Prova gratis per \(trial)" }
+        return "Passa a Pro"
     }
 
-    /// "7 giorni gratis", "1 mese gratis"… (le prove sono di giorni, settimane o mesi).
-    private static func trialLabel(_ period: RevenueCat.SubscriptionPeriod) -> LocalizedStringKey {
-        switch period.unit {
-        case .day: "\(period.value) giorni gratis"
-        case .week: "\(period.value * 7) giorni gratis"
-        case .month: period.value == 1 ? "1 mese gratis" : "\(period.value) mesi gratis"
-        case .year: "1 anno gratis"
-        @unknown default: "Prova gratuita"
-        }
+    // MARK: - Azioni
+
+    private func load() async {
+        loading = true
+        plans = await store.plans()
+        selectedID = plans.first?.id
+        loading = false
     }
 
-    private static func periodLabel(_ product: StoreProduct) -> LocalizedStringKey {
-        product.subscriptionPeriod?.unit == .year ? "all'anno" : "al mese"
-    }
-
-    private func buy(_ product: StoreProduct) async {
+    private func buy(_ plan: ProPlan) async {
         busy = true
-        errorMessage = nil
+        message = nil
         defer { busy = false }
-        if await store.purchase(product) {
+        let result = await store.purchase(plan)
+        if store.isPro {
             purchased = true
             onClose()
+            return
+        }
+        switch result {
+        case .cancelled: break
+        case .purchased, .pending:
+            message = Message(text: "Acquisto in attesa di conferma. Pro si attiva appena arriva.", isError: false)
+        case .offline:
+            message = Message(text: "Acquisto non riuscito. Controlla la connessione e riprova.")
+        case .notAllowed:
+            message = Message(text: "Gli acquisti sono disattivati su questo iPhone. Controlla Tempo di utilizzo nelle Impostazioni.")
+        case .alreadyOwned:
+            message = Message(text: "Questo Apple ID ha già un abbonamento Pro. Tocca Ripristina acquisti.")
+        case .failed:
+            message = Message(text: "Pagamento non riuscito. Controlla il metodo di pagamento del tuo Apple ID e riprova.")
         }
     }
 
     private func restore() async {
         busy = true
-        errorMessage = nil
+        message = nil
         defer { busy = false }
-        if await store.restore() {
-            purchased = true
-            onClose()
-        } else {
-            errorMessage = String(localized: "Nessun abbonamento Pro da ripristinare su questo Apple ID.")
+        do {
+            if try await store.restore() {
+                purchased = true
+                onClose()
+            } else {
+                message = Message(text: "Nessun abbonamento Pro da ripristinare su questo Apple ID.")
+            }
+        } catch {
+            message = Message(text: "Ripristino non riuscito. Controlla la connessione e riprova.")
         }
     }
 }
