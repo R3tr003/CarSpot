@@ -21,7 +21,7 @@ struct CommunityMapView: View {
     @State private var reloads = 0
 
     /// Lato massimo del riquadro (gradi), uguale al limite del server.
-    private static let maxSpan = 0.5
+    nonisolated private static let maxSpan = 0.5
     private static let areaLimit = 20
     /// Lato di una zona calda in metri (il server lo tiene fra 150 e 1000). Unico punto da cambiare.
     static let hotspotMeters: Double = 250

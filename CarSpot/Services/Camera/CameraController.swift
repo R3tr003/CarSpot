@@ -44,7 +44,7 @@ final class CameraController: NSObject {
     private var zoomMultiplier: CGFloat = 1
     /// Oltre il 10× il ritaglio digitale è troppo impastato per riconoscere l'auto.
     private static let maxDisplayZoom: CGFloat = 10
-    nonisolated(unsafe) private var device: AVCaptureDevice?
+    @ObservationIgnored private var device: AVCaptureDevice?
 
     var isAvailable: Bool { status == .ready }
 

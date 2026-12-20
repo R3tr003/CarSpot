@@ -108,6 +108,14 @@ struct LoginView: View {
                     .foregroundStyle(CSColor.inkSecondary)
                     .tint(CSColor.ink)
                     .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
+
+                Text("Centro assistenza: [help@carspot-eu.com](mailto:help@carspot-eu.com)")
+                    .font(CSFont.caption(13))
+                    .foregroundStyle(CSColor.inkSecondary)
+                    .tint(CSColor.accent)
+                    .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
             }
             .animation(.easeOut(duration: 0.2), value: errorMessage)
             .disabled(working)
